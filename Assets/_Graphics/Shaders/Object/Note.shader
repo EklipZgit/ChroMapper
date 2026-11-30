@@ -429,7 +429,7 @@
 
                 #if defined(FAKE_MIRROR_TRANSPARENCY)
                 // Preserve LW color-derived alpha through ACES/fog, then premultiply.
-                // Native _FakeMirrorTransparency is fixed at 1 by this editor adapter.
+                // Native _FakeMirrorTransparency is supplied by the mirrored material's environment settings.
                 result.a *= _FakeMirrorTransparencyMultiplier;
                 result.rgb *= result.a;
                 #endif

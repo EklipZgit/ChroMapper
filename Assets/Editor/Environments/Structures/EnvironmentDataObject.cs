@@ -152,6 +152,8 @@ public class EnvironmentDataObject
         public BakedLightsNormalizerData[]? BakedLightsNormalizer;
         public BakedReflectionProbeData[]? BakedReflectionProbe;
         public MirrorData[]? Mirror;
+        public FakeMirrorSettingsData[]? FakeMirrorSettings;
+        public DisableWhenMirrorIsEnabledData[]? DisableWhenMirrorIsEnabled;
         public SDFPointData[]? SDFPoint;
         public SDFArrayManagerData[]? SDFArrayManager;
         public SpectrogramData[]? Spectrogram;

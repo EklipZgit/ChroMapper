@@ -17,9 +17,18 @@ public class MirrorRendererSO : ScriptableObject
         High
     }
 
+    private enum BeatSaberMirrorPreset
+    {
+        Off,
+        Fake,
+        RenderedMedium,
+        RenderedHigh
+    }
+
+    private BeatSaberMirrorPreset? mapMirrorPreset;
+
     [SerializeField] private LayerMask reflectLayers = -1;
     private int textureWidth = 1024;
-    private int textureHeight = 1024;
     private int maxAntiAliasing = 4;
     private bool disableDepthTexture = true;
 
@@ -47,7 +56,7 @@ public class MirrorRendererSO : ScriptableObject
         if (!Application.isPlaying) return;
     #endif
         quality = (MirrorQuality)value;
-        textureWidth = textureHeight = quality == MirrorQuality.Low ? 256 : 1024;
+        textureWidth = quality == MirrorQuality.Low ? 256 : 1024;
         antialiasing = quality == MirrorQuality.Low ? 1 : 2;
     }
 
@@ -66,6 +75,11 @@ public class MirrorRendererSO : ScriptableObject
         ReleaseMirrorBloomTextures();
     }
 
+    internal void SetMapMirrorPreset(int? preset) =>
+        mapMirrorPreset = preset is >= 0 and <= 3 ? (BeatSaberMirrorPreset)preset.Value : null;
+
+    internal bool UsesFakeMirror => mapMirrorPreset == BeatSaberMirrorPreset.Fake;
+
     public void PrepareForNextFrame()
     {
         foreach (var value in renderTextures.Values) RenderTexture.ReleaseTemporary(value);
@@ -74,7 +88,13 @@ public class MirrorRendererSO : ScriptableObject
 
     public Texture RenderMirrorTexture(Camera cam, Vector3 planePos, Vector3 planeNormal)
     {
-        if (quality == MirrorQuality.None) return null;
+        var preset = UIMode.PreviewMode ? mapMirrorPreset : null;
+        // Beat Saber's Low preset uses separate mirrored objects, not a scene reflection texture.
+        if (preset is BeatSaberMirrorPreset.Off or BeatSaberMirrorPreset.Fake
+            || (preset == null && quality == MirrorQuality.None))
+        {
+            return null;
+        }
         if (reflectLayers == 0) return null;
         if (!cam || cam == mirrorCamera) return null;
 
@@ -93,12 +113,18 @@ public class MirrorRendererSO : ScriptableObject
         };
         if (renderTextures.TryGetValue(ctd, out var texture)) return texture;
 
+        var mirrorSize = preset switch
+        {
+            BeatSaberMirrorPreset.RenderedMedium => 512,
+            BeatSaberMirrorPreset.RenderedHigh => 1024,
+            _ => textureWidth
+        };
         var mirrorAntiAliasing = Mathf.Min(
             Mathf.Max(QualitySettings.antiAliasing, 1),
-            antialiasing);
+            preset.HasValue ? 2 : antialiasing);
         texture = RenderTexture.GetTemporary(
-            textureWidth,
-            textureHeight,
+            mirrorSize,
+            mirrorSize,
             24,
             RenderTextureFormat.ARGB32,
             RenderTextureReadWrite.Default,

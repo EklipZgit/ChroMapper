@@ -19,6 +19,7 @@ public class EnvironmentDescriptor : MonoBehaviour
 
     [SerializeField] public ColorSchemeProvider ColorSchemeProvider;
     [SerializeField] public SpectrogramDataProvider SpectrogramDataProvider;
+    [SerializeField] public FakeMirrorSettings FakeMirrorSettings;
 
     [SerializeField] public EnvironmentSizeData SizeData = new();
     [SerializeField] public BloomFogParams BloomFogParams = new();

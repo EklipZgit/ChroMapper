@@ -26,12 +26,12 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _CullMode: 0
+    - _CullMode: 2
     - _Cutout: 0
     - _EnableFog: 1
     - _FogScale: 1
     - _FogStartOffset: 100
-    - _TintColorAlpha: 1
+    - _TintColorAlpha: 0.7
     - _ZWrite: 1
     m_Colors:
     - _AddColor: {r: 0, g: 0, b: 0, a: 0}

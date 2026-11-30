@@ -13329,6 +13329,7 @@ Transform:
   - {fileID: 1673733804}
   - {fileID: 1866165843}
   - {fileID: 19720207}
+  - {fileID: 1980022002}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &855847357
@@ -13351,6 +13352,7 @@ MonoBehaviour:
   FloatFxGroupEffectManager: {fileID: 19720208}
   ColorSchemeProvider: {fileID: 855847359}
   SpectrogramDataProvider: {fileID: 855847358}
+  FakeMirrorSettings: {fileID: 1980022003}
   SizeData:
     FloorType: 0
     CeilingType: 0
@@ -13613,6 +13615,7 @@ MonoBehaviour:
   - {fileID: 1365801386}
   - {fileID: 1914076325}
   - {fileID: 545139150}
+  - {fileID: 1980022004}
   NativeSiblingCounts:
   - ParentId: GameCore.
     ChildCount: 11
@@ -33584,13 +33587,14 @@ GameObject:
   - component: {fileID: 1790414307}
   - component: {fileID: 1790414310}
   - component: {fileID: 1790414309}
+  - component: {fileID: 1980022005}
   m_Layer: 4
   m_Name: TrackMirrorSetDepth
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!114 &1790414307
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -44039,6 +44043,84 @@ MonoBehaviour:
   m_EditorClassIdentifier: Main::ChromaIDMarker
   ChromaID: GameCore.[9]PairLaserTrackLaneRing(Clone).[1]LaserL.[1]BakedBloom
   NativeTransformInstanceId: -301304
+--- !u!1 &1980022001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1980022002}
+  - component: {fileID: 1980022004}
+  - component: {fileID: 1980022003}
+  m_Layer: 0
+  m_Name: FakeMirrorSettings
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1980022002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1980022001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 855847356}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1980022004
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1980022001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1f91ec23eebd67f4f9436e50ec0a7f40, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Main::ChromaIDMarker
+  ChromaID: TimbalandEnvironment.[0]Environment.[33]FakeMirrorSettings
+  NativeTransformInstanceId: 275928
+--- !u!114 &1980022003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1980022001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 24bbeb995dd14fcf8748f6e0e511b59f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Main::FakeMirrorSettings
+  Transparency: 0.15
+  UseVertexDistortion: 0
+  VertexDistortionNoiseScale: 1.5
+  VertexDistortionStrength: 0.08
+  VertexDistortionDirectionality: {x: 1, y: 0, z: 0.5}
+  VertexDistortionZposMultiplier: 0.1
+--- !u!114 &1980022005
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1790414306}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 847db27c0e6c4db7832272d080429147, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Main::DisableWhenMirrorIsEnabled
+  Mirror: {fileID: 1328847437}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

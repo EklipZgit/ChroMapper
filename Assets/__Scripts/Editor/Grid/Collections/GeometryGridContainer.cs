@@ -44,9 +44,11 @@ public class GeometryGridContainer : BeatmapObjectContainerCollection<BaseEnviro
         nextInstructionOrder = MapObjects.Count;
     }
 
-    protected override void HandleObjectSpawned(BaseObject obj, bool inCollection = false)
+    protected override void HandleObjectSpawned(BaseObject obj, bool inCollection = false) =>
+        SpawnEnhancement((BaseEnvironmentEnhancement)obj, null);
+
+    private void SpawnEnhancement(BaseEnvironmentEnhancement eh, GeometryContainer.RegexLookup regexLookup)
     {
-        var eh = obj as BaseEnvironmentEnhancement;
         if (eh.FileOrder == int.MaxValue)
             eh.FileOrder = nextInstructionOrder++;
 
@@ -58,12 +60,13 @@ public class GeometryGridContainer : BeatmapObjectContainerCollection<BaseEnviro
             eh,
             ref geometryPrefab,
             BeatmapContext,
-            tracksManager);
+            tracksManager,
+            regexLookup);
         if (container == null) return;
         container.Setup();
         if (LoadedContainers.TryAdd(eh, container)) ObjectsWithContainers.Add(eh);
         geometryAppearanceSo.SetGeometryAppearance(container);
-        container.Selected = SelectionController.IsObjectSelected(obj);
+        container.Selected = SelectionController.IsObjectSelected(eh);
     }
 
     protected override void HandleObjectDelete(BaseObject obj, bool inCollection = false)
@@ -91,10 +94,16 @@ public class GeometryGridContainer : BeatmapObjectContainerCollection<BaseEnviro
         else
             descriptor.EnhancementState = new EnvironmentEnhancementState(descriptor);
 
+        GeometryContainer.RegexLookup regexLookup = null;
         foreach (var to_spawn in MapObjects)
         {
             if (to_spawn.HasMatchingTrack(TrackFilterID))
-                HandleObjectSpawned(to_spawn);
+            {
+                if (to_spawn.Geometry == null && to_spawn.LookupMethod == EnvironmentLookupMethod.Regex)
+                    regexLookup ??= new GeometryContainer.RegexLookup();
+
+                SpawnEnhancement(to_spawn, regexLookup);
+            }
 
         }
 

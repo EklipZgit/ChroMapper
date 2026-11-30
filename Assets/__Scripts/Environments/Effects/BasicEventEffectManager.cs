@@ -134,6 +134,28 @@ public class BasicEventEffectManager : MonoBehaviour
         return marked;
     }
 
+    internal void PopulateReinitializedData(IEnumerable<BaseEvent> data)
+    {
+        SetLightTimelinePopulation(true);
+        try
+        {
+            InsertData(data);
+        }
+        finally
+        {
+            SetLightTimelinePopulation(false);
+        }
+    }
+
+    private void SetLightTimelinePopulation(bool populating)
+    {
+        foreach (var effect in Effects)
+        {
+            if (effect is BasicLightEffect light)
+                light.SetTimelinePopulation(populating);
+        }
+    }
+
     public bool InsertData(int type, IEnumerable<BaseEvent> data)
     {
         var marked = false;

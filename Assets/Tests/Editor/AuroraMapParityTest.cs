@@ -534,6 +534,9 @@ namespace Tests.Editor
                 var scale = source.transform.lossyScale;
                 wall.transform.localScale = new Vector3(Mathf.Abs(scale.x), Mathf.Abs(scale.y), Mathf.Abs(scale.z));
                 var renderer = wall.GetComponent<MeshRenderer>();
+                var meshFilter = wall.GetComponent<MeshFilter>();
+                var cubeMesh = meshFilter.sharedMesh;
+                meshFilter.sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
                 renderer.sharedMaterial = material;
                 renderer.SetPropertyBlock(cave.MpbController.Mpb);
                 camera.cullingMask = 1 << 30;
@@ -568,8 +571,10 @@ namespace Tests.Editor
                     "The native .05 edge fills the face of the tiny authored box before its parent is scaled.");
                 var nativeColor = cave.MpbController.Mpb.GetColor(Shader.PropertyToID("_Color"));
                 var facePixel = texture.GetPixel(128, 128);
+                meshFilter.sharedMesh = cubeMesh;
                 renderer.sharedMaterial = flatMaterial;
-                flatMaterial.SetColor("_Color", nativeColor);
+                renderer.SetPropertyBlock(new MaterialPropertyBlock());
+                flatMaterial.SetColor("_Color", new Color(nativeColor.r, nativeColor.g, nativeColor.b, 1f));
                 camera.Render();
                 texture.ReadPixels(new Rect(0, 0, 256, 256), 0, 0);
                 texture.Apply();

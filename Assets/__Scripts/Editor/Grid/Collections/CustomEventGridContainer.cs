@@ -363,17 +363,18 @@ public class CustomEventGridContainer : BeatmapObjectContainerCollection<BaseCus
 
         at.Animator.AttachToTrack(at.Track, child, tracksManager.IsV2Map);
         at.Animator.BindPropertySource(parent);
-        foreach (var target in at.Children)
-        {
-            target.ParentDirectTargetToTrack(at.Track.ObjectParentTransform, at.ParentWorldPositionStays);
-            target.RefreshTrackParentBinding();
-        }
 
         if (!parent.Children.Contains(at.Animator))
         {
             at.Parents.Add(parent);
             at.OnChildrenChanged();
             parent.AddChild(at.Animator);
+        }
+
+        foreach (var target in at.Children)
+        {
+            target.ParentDirectTargetToTrack(at.Track.ObjectParentTransform, at.ParentWorldPositionStays);
+            target.RefreshTrackParentBinding();
         }
     }
 

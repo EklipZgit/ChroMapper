@@ -123,6 +123,97 @@ namespace Tests.Editor
         }
 
         [UnityTest]
+        public IEnumerator FlatCoreTransmitsTheBackgroundBehindAnOriginalWall()
+        {
+            var map = JSON.Parse(@"{""version"":""3.3.0"",""obstacles"":[{""b"":282.25,""x"":0,""y"":0,""d"":0.125,""w"":1,""h"":5,""customData"":{""uninteractable"":true,""noteJumpStartBeatOffset"":-0.75}}]}");
+            yield return LoadWallMap(map, CreateDifficulty(0), beat: 281.718f);
+            AssertFlatWallRoute();
+            var wall = Object.FindAnyObjectByType<ObstacleGridContainer>().LoadedContainers.Values
+                .OfType<ObstacleContainer>().Single();
+            captureCamera = new GameObject("Flat core transmission").AddComponent<Camera>();
+            captureCamera.enabled = false;
+            captureCamera.orthographic = true;
+            captureCamera.orthographicSize = 3f;
+            captureCamera.cullingMask = 1 << LayerMask.NameToLayer("Beatmap Object");
+            captureCamera.clearFlags = CameraClearFlags.SolidColor;
+            var center = wall.CoreRenderer.bounds.center;
+            captureCamera.transform.position = center + wall.CoreTransform.right * 5f;
+            captureCamera.transform.LookAt(center, wall.CoreTransform.up);
+            var directory = PathUtils.Combine(
+                Application.dataPath,
+                "..",
+                "..",
+                "Scratch",
+                "MegamixWallCoreTransmission");
+            Directory.CreateDirectory(directory);
+            captureCamera.backgroundColor = Color.black;
+            var dark = LinearRenderCapture.Capture(
+                captureCamera,
+                PathUtils.Combine(directory, "flat-core-dark.png"),
+                128,
+                128);
+            captureCamera.backgroundColor = Color.white;
+            var bright = LinearRenderCapture.Capture(
+                captureCamera,
+                PathUtils.Combine(directory, "flat-core-bright.png"),
+                128,
+                128);
+            const int centerPixel = 64 * 128 + 64;
+            Assert.That(bright[centerPixel].r - dark[centerPixel].r, Is.EqualTo(0.3f).Within(0.05f),
+                "The native LW core covers 70% of its interior, leaving the background visible without displacement.");
+        }
+
+        [UnityTest]
+        public IEnumerator PreviewFrameDoesNotAddBackgroundColor()
+        {
+            var map = JSON.Parse(@"{""version"":""3.3.0"",""obstacles"":[{""b"":282.25,""x"":0,""y"":0,""d"":0.125,""w"":1,""h"":5,""customData"":{""uninteractable"":true,""noteJumpStartBeatOffset"":-0.75}}]}");
+            yield return LoadWallMap(map, CreateDifficulty(0), beat: 281.75f);
+            var wall = Object.FindAnyObjectByType<ObstacleGridContainer>().LoadedContainers.Values
+                .OfType<ObstacleContainer>().Single();
+            var center = wall.CoreRenderer.bounds.center;
+            wall.SetColor(new Color(1f, 0.05f, 0.05f, 0f));
+            wall.CoreRenderer.enabled = false;
+            captureCamera = new GameObject("Wall frame tint").AddComponent<Camera>();
+            captureCamera.enabled = false;
+            captureCamera.orthographic = true;
+            captureCamera.orthographicSize = 1.8f;
+            captureCamera.aspect = 1f;
+            captureCamera.cullingMask = 1 << LayerMask.NameToLayer("Beatmap Object");
+            captureCamera.clearFlags = CameraClearFlags.SolidColor;
+            captureCamera.transform.SetPositionAndRotation(center + Vector3.back * 5f, Quaternion.identity);
+            var directory = PathUtils.Combine(Application.dataPath, "..", "TestResults", "MegamixWallFrameTint");
+            Directory.CreateDirectory(directory);
+            Color[] dark;
+            Color[] green;
+            try
+            {
+                captureCamera.backgroundColor = Color.black;
+                dark = LinearRenderCapture.Capture(captureCamera, PathUtils.Combine(directory, "black.png"), 256, 256);
+                captureCamera.backgroundColor = new Color(0f, 0.2f, 0f);
+                green = LinearRenderCapture.Capture(captureCamera, PathUtils.Combine(directory, "green.png"), 256, 256);
+            }
+            finally
+            {
+                wall.CoreRenderer.enabled = true;
+            }
+
+            var samples = 0;
+            var maximumGreenAdded = 0f;
+            for (var i = 0; i < dark.Length; i++)
+            {
+                if (dark[i].r < 0.25f)
+                    continue;
+
+                samples++;
+                maximumGreenAdded = Mathf.Max(maximumGreenAdded, green[i].g - dark[i].g);
+            }
+
+            Assert.That(samples, Is.GreaterThan(50), "The red wall frame must render in the control capture.");
+            Assert.That(maximumGreenAdded, Is.LessThan(0.01f),
+                "The native opaque frame must replace the background, even when the core is translucent.");
+        }
+
+        [UnityTest]
         public IEnumerator FlatCorePreservesTheStraightFramePixels() => CheckFramePixels(false);
 
         [UnityTest]
@@ -230,7 +321,11 @@ namespace Tests.Editor
             };
         }
 
-        private IEnumerator LoadWallMap(JSONNode map, InfoDifficulty difficulty, bool preference = true)
+        private IEnumerator LoadWallMap(
+            JSONNode map,
+            InfoDifficulty difficulty,
+            bool preference = true,
+            float beat = 482.5f)
         {
             Settings.Instance.Animations = true;
             Settings.ApplyOptionByName(nameof(Settings.ScreenDisplacement), preference);
@@ -248,7 +343,7 @@ namespace Tests.Editor
             cameras = Object.FindAnyObjectByType<CameraManager>();
             mode.SetUIMode(UIModeType.Playing, false);
             cameras.SelectCamera(CameraType.Playing);
-            clock.MoveToJsonTime(482.5f);
+            clock.MoveToJsonTime(beat);
             yield return null;
             yield return null;
         }

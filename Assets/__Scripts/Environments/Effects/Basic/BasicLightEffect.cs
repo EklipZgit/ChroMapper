@@ -31,12 +31,17 @@ public class BasicLightEffect : BasicEventEffect<BasicLightStateData>
     public readonly List<int> LaneToLightID = new();
     public readonly List<int[]> LaneToLightIDs = new(); // this also refer to propID
 
+    private sealed class LightTimeline : BasicEventStateChunksContainer<BasicLightStateData>
+    {
+        internal (BasicLightStateData Tail, BasicLightStateData End) PopulationBounds;
+    }
+
     private readonly Dictionary<LightController, (LightColorTween tween,
-            BasicEventStateChunksContainer<BasicLightStateData> container)>
+            LightTimeline container)>
         controllerToContainer = new();
 
     private readonly List<(LightController controller, LightColorTween tween,
-        BasicEventStateChunksContainer<BasicLightStateData> container)> activeControllers = new();
+        LightTimeline container)> activeControllers = new();
 
     private int activeSize => activeControllers.Count;
 
@@ -134,8 +139,9 @@ public class BasicLightEffect : BasicEventEffect<BasicLightStateData>
     private void AdoptController(LightController controller)
     {
         if (controllerToContainer.ContainsKey(controller)) return;
-        controllerToContainer[controller] =
-            (new LightColorTween(), InitializeStates(new BasicEventStateChunksContainer<BasicLightStateData>()));
+        var timeline = new LightTimeline();
+        InitializeStates(timeline);
+        controllerToContainer[controller] = (new LightColorTween(), timeline);
         foreach (var state in controllerToContainer[controller].container.Collection.Select(chunk => chunk))
         {
             if (!LightOnStart) continue;
@@ -514,6 +520,17 @@ public class BasicLightEffect : BasicEventEffect<BasicLightStateData>
 
     }
 
+    internal void SetTimelinePopulation(bool populating)
+    {
+        // The rebuild starts with only the two sentinel states in each timeline.
+        foreach (var (_, _, container) in activeControllers)
+        {
+            container.PopulationBounds = populating
+                ? (container.Collection.Buckets[0][0], container.Collection.Buckets[^1][^1])
+                : default;
+        }
+    }
+
     public override void InsertData(BaseEvent data)
     {
         colorTimeline.Insert(data);
@@ -567,7 +584,16 @@ public class BasicLightEffect : BasicEventEffect<BasicLightStateData>
 
             var previousState = container.CurrentState;
             var previousValid = previousState.IsWithinRange(data.SongBpmTime);
-            HandleInsertState(container, newState);
+            var (tail, end) = container.PopulationBounds;
+            if (tail != null && newState.StartTime >= tail.StartTime && newState.StartTime < end.StartTime)
+            {
+                HandleInsertState(container, newState, tail, end);
+                container.PopulationBounds.Tail = newState;
+            }
+            else
+            {
+                HandleInsertState(container, newState);
+            }
 
             if (!previousValid)
                 continue;

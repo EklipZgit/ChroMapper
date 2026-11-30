@@ -9,6 +9,10 @@ public class BeatmapRuntimeContext : MonoBehaviour
     public AudioTimeSyncController Atsc;
     public AudioLink.AudioLink AudioLink;
     public EnvironmentListSO EnvironmentList;
+    [SerializeField] private MirrorRendererSO mirrorRenderer;
+    [SerializeField] private CameraManager cameraManager;
+    [SerializeField] private Material reflectedNoteBodyMaterial;
+    [SerializeField] private Material reflectedNoteArrowMaterial;
 
     [Header("Runtime")] public EnvironmentDescriptor Descriptor;
     public ColorSchemeSO ColorScheme;
@@ -27,7 +31,10 @@ public class BeatmapRuntimeContext : MonoBehaviour
 
     private const string ScreenDisplacementKey = "_screenDisplacementEffectsEnabled";
 
+    private const string MirrorGraphicsKey = "_mirrorGraphicsSettings";
+
     private bool? screenDisplacementOverride;
+    private LowMirrorNoteRenderer lowMirrorNotes;
 
     public bool ScreenDisplacementEnabled => screenDisplacementOverride ?? Settings.Instance.ScreenDisplacement;
 
@@ -46,20 +53,37 @@ public class BeatmapRuntimeContext : MonoBehaviour
     {
         ColorScheme = ScriptableObject.CreateInstance<ColorSchemeSO>();
         TrackDefinitions = ScriptableObject.CreateInstance<TrackDefinitionsSO>();
+        lowMirrorNotes = new LowMirrorNoteRenderer(
+            this,
+            cameraManager,
+            reflectedNoteBodyMaterial,
+            reflectedNoteArrowMaterial);
     }
+
+    private void OnDestroy()
+    {
+        lowMirrorNotes?.Dispose();
+        mirrorRenderer.SetMapMirrorPreset(null);
+    }
+
+    internal bool UsesFakeMirror => mirrorRenderer.UsesFakeMirror;
 
     public void SetEnvironment(EnvironmentDescriptor descriptor)
     {
         Descriptor = descriptor;
         HasLegacyEnvironmentRemoval = false;
         screenDisplacementOverride = null;
+        mirrorRenderer.SetMapMirrorPreset(null);
         if (Descriptor != null)
         {
             // Heck's settings setter applies this difficulty override without changing the user's saved graphics preference.
-            var displacement = BeatSaberSongContainer.Instance.MapDifficultyInfo.CustomData
-                [SettingsKey]?[GraphicsKey]?[ScreenDisplacementKey];
+            var graphics = BeatSaberSongContainer.Instance.MapDifficultyInfo.CustomData[SettingsKey]?[GraphicsKey];
+            var displacement = graphics?[ScreenDisplacementKey];
             if (displacement != null && displacement.IsBoolean)
                 screenDisplacementOverride = displacement.AsBool;
+            if (graphics?[MirrorGraphicsKey] is JSONNumber mirrorPreset
+                && mirrorPreset.AsDouble == mirrorPreset.AsInt)
+                mirrorRenderer.SetMapMirrorPreset(mirrorPreset.AsInt);
             var listing = EnvironmentList.GetEnvironmentOrDefault(descriptor.ID);
             SetColorScheme(listing.ColorScheme);
             SetTrackDefinitions(listing.TrackDefinitions);

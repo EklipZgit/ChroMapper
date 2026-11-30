@@ -9001,7 +9001,7 @@
         "hash": "53cf1acdff5ab941eec4fff8d993fcd07593df6dd3388ae127ccea6f18e24743",
         "boundsSize": [
           3.0,
-          2.38418579E-07,
+          2.38418579e-07,
           2.00000024
         ],
         "boundsCenter": [
@@ -9046,7 +9046,7 @@
         "hash": "e80d45a551968ee7acc64ddb6378fc484e4cdd96c625748614197c97e40b38a0",
         "boundsSize": [
           3.0,
-          2.38418579E-07,
+          2.38418579e-07,
           2.00000024
         ],
         "boundsCenter": [
@@ -9095,7 +9095,7 @@
           113.788116
         ],
         "boundsCenter": [
-          7.62939453E-06,
+          7.62939453e-06,
           0.0,
           60.0
         ],
@@ -28952,8 +28952,8 @@
             ],
             "localPosition": [
               -59.0000038,
-              1.07288361E-06,
-              -1.43051147E-06
+              1.07288361e-06,
+              -1.43051147e-06
             ],
             "rotation": [
               0.0,
@@ -28990,8 +28990,8 @@
             ],
             "localPosition": [
               57.0,
-              1.07288361E-06,
-              -1.43051147E-06
+              1.07288361e-06,
+              -1.43051147e-06
             ],
             "rotation": [
               0.0,
@@ -29022,12 +29022,12 @@
         "Transform": [
           {
             "position": [
-              1.52587887E-07,
+              1.52587887e-07,
               -0.64,
               7.75
             ],
             "localPosition": [
-              7.62939453E-06,
+              7.62939453e-06,
               0.0,
               0.0
             ],
@@ -30123,8 +30123,8 @@
               7.0
             ],
             "localPosition": [
-              3.81469727E-06,
-              3.81469727E-06,
+              3.81469727e-06,
+              3.81469727e-06,
               0.0
             ],
             "rotation": [
@@ -30161,8 +30161,8 @@
               7.0
             ],
             "localPosition": [
-              -3.81469727E-06,
-              4.29153442E-06,
+              -3.81469727e-06,
+              4.29153442e-06,
               0.0
             ],
             "rotation": [
@@ -30809,7 +30809,7 @@
             "localPosition": [
               -13.25,
               0.0005130768,
-              -7.15255737E-05
+              -7.15255737e-05
             ],
             "rotation": [
               0.0,
@@ -30961,7 +30961,7 @@
             "localPosition": [
               -0.75,
               -5.757202,
-              -7.15255737E-05
+              -7.15255737e-05
             ],
             "rotation": [
               0.0,
@@ -30999,7 +30999,7 @@
             "localPosition": [
               -1.0,
               0.0005130768,
-              -7.15255737E-05
+              -7.15255737e-05
             ],
             "rotation": [
               0.0,
@@ -32713,12 +32713,12 @@
             "rotation": [
               10.0,
               175.0,
-              2.709201E-08
+              2.709201e-08
             ],
             "localRotation": [
               10.0,
               175.0,
-              2.709201E-08
+              2.709201e-08
             ],
             "scale": [
               1.0,
@@ -32735,7 +32735,7 @@
             "lightRotation": [
               10.0,
               175.0,
-              2.709201E-08
+              2.709201e-08
             ],
             "instanceId": 276316,
             "isEnabled": true
@@ -32833,12 +32833,12 @@
             "rotation": [
               10.0,
               185.0,
-              -2.709201E-08
+              -2.709201e-08
             ],
             "localRotation": [
               10.0,
               185.0,
-              -2.709201E-08
+              -2.709201e-08
             ],
             "scale": [
               1.0,
@@ -32855,7 +32855,7 @@
             "lightRotation": [
               10.0,
               185.0,
-              -2.709201E-08
+              -2.709201e-08
             ],
             "instanceId": 276320,
             "isEnabled": true
@@ -33311,12 +33311,12 @@
               28.835
             ],
             "rotation": [
-              -2.13443414E-07,
+              -2.13443414e-07,
               352.2,
               305.58
             ],
             "localRotation": [
-              -2.13443414E-07,
+              -2.13443414e-07,
               352.2,
               305.58
             ],
@@ -36562,6 +36562,22 @@
             ],
             "instanceId": 275928
           }
+        ],
+        "FakeMirrorSettings": [
+          {
+            "fakeMirrorTransparency": 0.15,
+            "useVertexDistortion": false,
+            "vertexDistortionNoiseScale": 1.5,
+            "vertexDistortionStrength": 0.08,
+            "vertexDistortionDirectionality": [
+              1.0,
+              0.0,
+              0.5
+            ],
+            "vertexDistortionZposMultiplier": 0.1,
+            "instanceId": 510,
+            "isEnabled": true
+          }
         ]
       }
     },
@@ -36722,12 +36738,12 @@
               -8.820061
             ],
             "rotation": [
-              2.13443414E-07,
+              2.13443414e-07,
               6.999997,
               325.0
             ],
             "localRotation": [
-              2.13443414E-07,
+              2.13443414e-07,
               6.999997,
               325.0
             ],
@@ -36783,12 +36799,12 @@
               -8.820055
             ],
             "rotation": [
-              2.13443414E-07,
+              2.13443414e-07,
               353.0,
               34.9999924
             ],
             "localRotation": [
-              2.13443414E-07,
+              2.13443414e-07,
               353.0,
               34.9999924
             ],
@@ -36920,7 +36936,7 @@
     {
       "name": "TrackMirrorSetDepth",
       "id": "TimbalandEnvironment.[0]Environment.[6]TrackMirror.[0]TrackMirrorSetDepth",
-      "activeSelf": false,
+      "activeSelf": true,
       "meshName": "TrackMirror_Timbaland",
       "layer": "Water",
       "components": {
@@ -36973,6 +36989,13 @@
               0.0
             ],
             "instanceId": 275944,
+            "isEnabled": true
+          }
+        ],
+        "DisableWhenMirrorIsEnabled": [
+          {
+            "mirrorObjectId": "TimbalandEnvironment.[0]Environment.[6]TrackMirror",
+            "instanceId": 410,
             "isEnabled": true
           }
         ]

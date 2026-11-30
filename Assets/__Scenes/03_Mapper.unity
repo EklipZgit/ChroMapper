@@ -8244,6 +8244,10 @@ MonoBehaviour:
   Atsc: {fileID: 570484802}
   AudioLink: {fileID: 764321449}
   EnvironmentList: {fileID: 11400000, guid: 542d7c0317251fc5f9eefa120ff30f3c, type: 2}
+  mirrorRenderer: {fileID: 11400000, guid: b54751a1fc3ac3983afa3aa9d4141095, type: 2}
+  cameraManager: {fileID: 1206999167}
+  reflectedNoteBodyMaterial: {fileID: 2100000, guid: ad88a78710bc43c2ab361bf75f7fef91, type: 2}
+  reflectedNoteArrowMaterial: {fileID: 2100000, guid: a8dbf2d5d36542449b56550d43486b83, type: 2}
   Descriptor: {fileID: 0}
   ColorScheme: {fileID: 0}
   TrackDefinitions: {fileID: 0}

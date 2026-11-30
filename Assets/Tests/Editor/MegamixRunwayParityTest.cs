@@ -19,6 +19,7 @@ namespace Tests.Editor
         private bool previousClockEnabled;
         private float previousFov;
         private float previousOffset;
+        private int previousMirrorQuality;
         private AudioTimeSyncController clock;
         private UIMode mode;
         private CameraManager cameras;
@@ -29,11 +30,81 @@ namespace Tests.Editor
             previousChroma = Settings.Instance.EmulateChromaLite;
             previousFov = Settings.Instance.PlayerCameraFOV;
             previousOffset = Settings.Instance.PlayerCameraOffsetZ;
+            previousMirrorQuality = Settings.Instance.MirrorQuality;
             yield break;
         }
 
         protected override void CleanupTestObjects()
         {
+        }
+
+        [UnityTest]
+        public IEnumerator LowMirrorPresetUsesTheNativeRunwaySurface()
+        {
+            Settings.ApplyOptionByName(nameof(Settings.MirrorQuality), (int)MirrorRendererSO.MirrorQuality.High);
+            foreach (var preset in new int?[] { 1, 0, null })
+            {
+                if (mode != null)
+                    mode.SetUIMode(UIModeType.Normal, false);
+                if (cameras != null)
+                    cameras.SelectCamera(CameraType.Editing);
+
+                var difficulty = new InfoDifficulty(new InfoDifficultySet { Characteristic = "Lawless" })
+                {
+                    Difficulty = "ExpertPlus",
+                    CustomData = new JSONObject()
+                };
+                if (preset.HasValue)
+                    difficulty.CustomData["_settings"]["_graphics"]["_mirrorGraphicsSettings"] = preset.Value;
+                yield return TestUtils.ReloadMap(
+                    3,
+                    new JSONObject { ["version"] = "3.3.0" },
+                    beatsPerMinute: 160f,
+                    environmentName: "BigMirrorEnvironment",
+                    songLengthSeconds: 120,
+                    difficultyInfo: difficulty);
+                TestUtils.CaptureCurrentMapAsSharedBaseline();
+                mode = Object.FindAnyObjectByType<UIMode>();
+                cameras = Object.FindAnyObjectByType<CameraManager>();
+                mode.SetUIMode(UIModeType.Playing, false);
+                cameras.SelectCamera(CameraType.Playing);
+                Object.FindAnyObjectByType<AudioTimeSyncController>().MoveToJsonTime(281.718f);
+                yield return null;
+
+                var runway = Object.FindObjectsByType<PlanarReflection>(FindObjectsSortMode.None)
+                    .Single(mirror => mirror.NoMirrorMaterial.name.StartsWith(
+                        "PlayersPlaceReflectionProbeBlurry", System.StringComparison.Ordinal));
+                var camera = cameras.SelectedCameraController.Camera;
+                var previousTarget = camera.targetTexture;
+                var target = RenderTexture.GetTemporary(320, 180, 24);
+                try
+                {
+                    camera.targetTexture = target;
+                    camera.Render();
+                    Assert.That(
+                        runway.Renderer.sharedMaterial,
+                        Is.SameAs(preset.HasValue ? runway.NoMirrorMaterial : runway.MirrorMaterial),
+                        "Native Low uses the exported runway material; the next difficulty must restore the normal render.");
+                    // BigMirrorEnvironment exports its only mask on FloorSetDepth, a child of the Floor
+                    // mirror rather than the PlayersPlace runway, so look the component up scene-wide.
+                    var mask = Object
+                        .FindObjectsByType<DisableWhenMirrorIsEnabled>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                        .Single();
+                    Assert.That(mask.Mirror, Is.SameAs(mask.GetComponentInParent<PlanarReflection>()));
+                    Assert.That(runway.IsRenderingReflection, Is.EqualTo(!preset.HasValue));
+                    Assert.That(mask.Mirror.IsRenderingReflection, Is.EqualTo(!preset.HasValue));
+                    Assert.That(
+                        mask.gameObject.activeSelf,
+                        Is.EqualTo(preset.HasValue),
+                        "Low and Off both retain the mask; a real planar reflection hides it.");
+                    Assert.That(Settings.Instance.MirrorQuality, Is.EqualTo((int)MirrorRendererSO.MirrorQuality.High));
+                }
+                finally
+                {
+                    camera.targetTexture = previousTarget;
+                    RenderTexture.ReleaseTemporary(target);
+                }
+            }
         }
 
         [UnityTest]
@@ -341,6 +412,7 @@ namespace Tests.Editor
             Settings.Instance.EmulateChromaLite = previousChroma;
             Settings.Instance.PlayerCameraFOV = previousFov;
             Settings.Instance.PlayerCameraOffsetZ = previousOffset;
+            Settings.ApplyOptionByName(nameof(Settings.MirrorQuality), previousMirrorQuality);
             yield break;
         }
 

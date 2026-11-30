@@ -49,6 +49,45 @@ namespace Beatmap.Containers
             Triangle
         }
 
+        internal sealed class RegexLookup
+        {
+            private readonly Dictionary<string, RegexMatches> patterns = new();
+
+            internal RegexMatches GetOrCreate(string pattern)
+            {
+                if (patterns.TryGetValue(pattern, out var matches))
+                    return matches;
+
+                matches = new RegexMatches(pattern);
+                patterns.Add(pattern, matches);
+                return matches;
+            }
+        }
+
+        internal sealed class RegexMatches
+        {
+            private readonly Regex regex;
+            private readonly List<(ChromaIDMarker, ChromaIDMarker)> matches = new();
+            private int evaluatedCount;
+
+            internal RegexMatches(string pattern) => regex = new Regex(
+                pattern,
+                RegexOptions.CultureInvariant | RegexOptions.ECMAScript | RegexOptions.Compiled);
+
+            internal List<(ChromaIDMarker, ChromaIDMarker)> Match(List<ChromaIDMarker> markers)
+            {
+                // Replay appends clones with final IDs, so only those new markers need testing.
+                for (; evaluatedCount < markers.Count; evaluatedCount++)
+                {
+                    var marker = markers[evaluatedCount];
+                    if (regex.IsMatch(marker.ChromaID))
+                        matches.Add((marker, marker));
+                }
+
+                return matches;
+            }
+        }
+
         public override void UpdateGridPosition()
         {
         }
@@ -57,15 +96,24 @@ namespace Beatmap.Containers
             BaseEnvironmentEnhancement eh,
             ref GameObject prefab,
             BeatmapRuntimeContext context,
-            TracksManager tracksManager)
+            TracksManager tracksManager) =>
+            SpawnGeometry(eh, ref prefab, context, tracksManager, null);
+
+        internal static GeometryContainer SpawnGeometry(
+            BaseEnvironmentEnhancement eh,
+            ref GameObject prefab,
+            BeatmapRuntimeContext context,
+            TracksManager tracksManager,
+            RegexLookup regexLookup)
         {
-            Regex lookupRegex = null;
+            RegexMatches lookupRegex = null;
             if (eh.Geometry == null && eh.LookupMethod == EnvironmentLookupMethod.Regex)
             {
                 try
                 {
-                    lookupRegex = new Regex(eh.ID,
-                        RegexOptions.CultureInvariant | RegexOptions.ECMAScript | RegexOptions.Compiled);
+                    lookupRegex = regexLookup != null
+                        ? regexLookup.GetOrCreate(eh.ID)
+                        : new RegexMatches(eh.ID);
                 }
                 catch (ArgumentException exception)
                 {
@@ -224,7 +272,7 @@ namespace Beatmap.Containers
             BaseEnvironmentEnhancement eh,
             BeatmapRuntimeContext ctx,
             TracksManager tracksManager,
-            Regex lookupRegex)
+            RegexMatches lookupRegex)
         {
             // Get descriptor of currently loaded environment
             var descriptor = ctx.Descriptor;
@@ -235,7 +283,9 @@ namespace Beatmap.Containers
             // Use the ID / Lookup method to find our target marker
             var chromaIDMarkers = descriptor.ChromaIDMarkers;
             // Yes, all the matching IDs, don't ask me why
-            var targetObjects = chromaIDMarkers.Where(marker => FindMarker(marker, eh, lookupRegex)).Select(x => (x, x)).ToList();
+            var targetObjects = lookupRegex != null
+                ? lookupRegex.Match(chromaIDMarkers)
+                : chromaIDMarkers.Where(marker => FindMarker(marker, eh)).Select(x => (x, x)).ToList();
 
             // Mirror Chroma's lookup warning format so missing enhancements can be compared between the editor
             // and game.
@@ -454,14 +504,13 @@ namespace Beatmap.Containers
             }
         }
 
-        private static bool FindMarker(ChromaIDMarker marker, BaseEnvironmentEnhancement eh, Regex lookupRegex) =>
+        private static bool FindMarker(ChromaIDMarker marker, BaseEnvironmentEnhancement eh) =>
             eh.LookupMethod switch
             {
                 EnvironmentLookupMethod.Exact => marker.ChromaID == eh.ID,
                 EnvironmentLookupMethod.StartsWith => marker.ChromaID.StartsWith(eh.ID),
                 EnvironmentLookupMethod.EndsWith => marker.ChromaID.EndsWith(eh.ID),
                 EnvironmentLookupMethod.Contains => marker.ChromaID.Contains(eh.ID),
-                EnvironmentLookupMethod.Regex => lookupRegex.IsMatch(marker.ChromaID),
                 _ => throw new ArgumentException($"Unknown lookup method {eh.LookupMethod}"),
             };
 

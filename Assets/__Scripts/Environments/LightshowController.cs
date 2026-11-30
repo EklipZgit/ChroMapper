@@ -136,7 +136,7 @@ public class LightshowController : MonoBehaviour, IBeatmapUpdate
                 ? BeatSaberSongContainer.Instance.Map.Events
                 : new List<BaseEvent>();
 
-        context.Descriptor.BasicEventEffectManager.InsertData(events);
+        context.Descriptor.BasicEventEffectManager.PopulateReinitializedData(events);
         context.Descriptor.LightColorGroupEffectManager.InsertData(
             Mode == LightshowMode.Static
                 ? Enumerable.Empty<BaseLightColorEventBoxGroup>()

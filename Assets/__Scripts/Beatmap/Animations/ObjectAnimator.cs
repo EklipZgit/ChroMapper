@@ -68,6 +68,7 @@ namespace Beatmap.Animations
         public TargetTypes TargetType;
 
         private List<TrackAnimator> tracks = new();
+        private TrackAnimator gameplayParentTrack;
 
         private void RegisterAnimationUpdates()
         {
@@ -210,6 +211,7 @@ namespace Beatmap.Animations
 
             OnDisable();
             tracks.Clear();
+            gameplayParentTrack = null;
 
             if (AnimatedTrack)
             {
@@ -471,8 +473,8 @@ namespace Beatmap.Animations
             // Bind local curves first so a missing named point still leaves track paths available.
             BindPreparedPathDefinitions(preparation.ObjectDefinitions);
             BindPreparedPathDefinitions(preparation.TrackDefinitions.Definitions, true);
-            if (preparation.TrackDefinitions.Names.Length > 0)
-                AnimationTrack.transform.SetParent(tracks[0].Track.ObjectParentTransform, false);
+            if (tracks.Count > 0)
+                BindGameplayParentTrack();
             hasDefinitePosition = preparation.HasDefinitePosition;
 
             // AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
@@ -729,10 +731,32 @@ namespace Beatmap.Animations
             geometryHasWorldPositionAnchor = geometryHasParentAnimator && geometryWorldPositionProperty != null;
         }
 
+        private void BindGameplayParentTrack()
+        {
+            var parentTrack = tracks[0];
+            // Native parenting only moves the object for assigned tracks, in track order at spawn.
+            for (var i = tracks.Count - 1; i >= 0; i--)
+            {
+                if (tracks[i].Parents.Count == 0)
+                    continue;
+
+                parentTrack = tracks[i];
+                break;
+            }
+
+            if (gameplayParentTrack == parentTrack)
+                return;
+
+            gameplayParentTrack = parentTrack;
+            AnimationTrack.transform.SetParent(parentTrack.Track.ObjectParentTransform, false);
+        }
+
         internal void RefreshTrackParentBinding()
         {
             if (trackParentTarget)
                 BindPropertySource(trackParentPropertySource);
+            else if (TargetType == TargetTypes.GameplayObject && tracks.Count > 1)
+                BindGameplayParentTrack();
             else if (TargetType == TargetTypes.Transform && container is GeometryContainer && tracks.Count == 1)
                 CaptureGeometryParent();
 
@@ -2160,7 +2184,7 @@ namespace Beatmap.Animations
 
                 {
 
-                    var source = tracks[0];
+                    var source = gameplayParentTrack;
                     if (source.Animator != null)
                     {
                         source.Animator.GetTrackParentPose(jsonSample, out parent, out parentRotation);

@@ -27,6 +27,11 @@ Shader "ChroMapper/Object/NoteDecoration"
         _OverNoteInterfaceColor ("Interface Color", Color) = (1, 1, 1, 0)
         _AlwaysTranslucent ("Always Translucent", Float) = 0
         _TranslucentAlpha ("Translucent Alpha", Float) = 0.5
+        [Toggle(CM_FAKE_MIRROR)] _EnableFakeMirror ("Fake Mirror", Float) = 0
+        _MirrorTransparency ("Mirror Transparency", Float) = 1
+        _StencilRefValue ("Stencil Ref Value", Float) = 0
+        _StencilComp ("Stencil Comp Func", Float) = 8
+        _StencilPass ("Stencil Pass Op", Float) = 0
     }
     SubShader
     {
@@ -35,12 +40,17 @@ Shader "ChroMapper/Object/NoteDecoration"
         Cull [_CullMode]
         ZWrite [_ZWrite]
         ZTest LEqual
+        Stencil
+        {
+            Ref [_StencilRefValue] Comp [_StencilComp] Pass [_StencilPass]
+        }
         Pass
         {
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
             #pragma shader_feature_local _ ARROW_GLOW DOT_GLOW
+            #pragma shader_feature_local _ CM_FAKE_MIRROR
             #pragma multi_compile_instancing
             #pragma multi_compile _ STEREO_INSTANCING_ON
             #pragma multi_compile_fragment _ BLOOM_FOG
@@ -63,6 +73,7 @@ Shader "ChroMapper/Object/NoteDecoration"
             float _OutlineWidth;
             float _FogStartOffset;
             float _FogScale;
+            float _MirrorTransparency;
             float4 _SongBpmTime;
             UNITY_INSTANCING_BUFFER_START(Props)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _Color)
@@ -101,6 +112,9 @@ Shader "ChroMapper/Object/NoteDecoration"
                 UNITY_INITIALIZE_OUTPUT(v2f, o);
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
                 UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+                #if defined(CM_FAKE_MIRROR)
+                i.vertex.xyz *= 1.0 - UNITY_ACCESS_INSTANCED_PROP(Props, _Cutout);
+                #endif
                 o.vertex = UnityObjectToClipPos(i.vertex);
                 o.uv = i.uv;
                 o.worldPos = mul(unity_ObjectToWorld, i.vertex).xyz;
@@ -115,6 +129,21 @@ Shader "ChroMapper/Object/NoteDecoration"
             {
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                #if defined(CM_FAKE_MIRROR)
+                // GlowingInstancedLW squares the environment fade for the mirrored arrow.
+                float opacity = _MirrorTransparency * _MirrorTransparency;
+                float3 rgb = float3(1.0, 1.0, 1.0);
+                #if defined(BLOOM_FOG)
+                rgb = ApplyBloomFog(float4(rgb, 0.0), i.screenPos, i.worldPos, _FogStartOffset, _FogScale).rgb;
+                #endif
+                #if !defined(POST_BLOOM)
+                rgb = CalculateBloomComposition(rgb, opacity, opacity, 1.0,
+                    _BaseColorBoost, _BaseColorBoostThreshold);
+                #else
+                rgb *= opacity;
+                #endif
+                return float4(rgb, opacity);
+                #else
                 float animation = UNITY_ACCESS_INSTANCED_PROP(Props, _AnimationSpawned);
                 float translucent = UNITY_ACCESS_INSTANCED_PROP(Props, _AlwaysTranslucent);
                 float editorAlpha = animation < 1.0 && (translucent >= 1.0 || i.rotatedPos.w <= 0.0)
@@ -171,6 +200,7 @@ Shader "ChroMapper/Object/NoteDecoration"
                     _BaseColorBoost, _BaseColorBoostThreshold);
                 #endif
                 return result;
+                #endif
                 #endif
             }
             ENDHLSL

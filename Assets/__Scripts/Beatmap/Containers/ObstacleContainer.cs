@@ -25,6 +25,8 @@ namespace Beatmap.Containers
         [SerializeField] private Material flatPreviewObstacle;
         [SerializeField] private Material editorOutline;
         [SerializeField] private Material previewOutline;
+        [SerializeField] private MeshFilter outlineFilter;
+        [SerializeField] private Mesh previewOutlineMesh;
 
         [Header("Transform")] [SerializeField] public Transform CoreTransform;
         [SerializeField] public Transform OutlineTransform;
@@ -36,6 +38,7 @@ namespace Beatmap.Containers
 
         public BaseObstacle ObstacleData;
         private ScreenDisplacementRenderer displacementRenderer;
+        private Mesh editorOutlineMesh;
 
         public override BaseObject ObjectData
         {
@@ -49,6 +52,8 @@ namespace Beatmap.Containers
         public override void Setup()
         {
             displacementRenderer = CoreRenderer.GetComponent<ScreenDisplacementRenderer>();
+            // The box-selection prefab has no outline filter; only the obstacle prefab wires one.
+            editorOutlineMesh = outlineFilter != null ? outlineFilter.sharedMesh : null;
             SelectionMpbController.Mpb.SetFloat(handleScaleId, 1f);
             SelectionMpbController.ApplyChanges();
         }
@@ -70,6 +75,9 @@ namespace Beatmap.Containers
             CoreRenderer.sharedMaterial = !UIMode.PreviewMode ? simpleObstacle
                 : Animator.Context.ScreenDisplacementEnabled ? distortObstacle : flatPreviewObstacle;
             displacementRenderer.RefreshMaterial();
+            outlineFilter.sharedMesh = UIMode.PreviewMode
+                ? previewOutlineMesh
+                : editorOutlineMesh;
             // Editor frames use bounded transparency so overlapping decorative walls cannot add their colors indefinitely.
             outlineRenderer.sharedMaterial = UIMode.PreviewMode
                 ? previewOutline

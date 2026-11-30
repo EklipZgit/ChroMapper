@@ -21,6 +21,7 @@ namespace Tests.Infrastructure
             {
                 // Keep the real material, color, and cutout inputs while making even distant water edges sampleable.
                 var renderer = model.GetComponent<MeshRenderer>();
+                model.GetComponent<MeshFilter>().sharedMesh = source.GetComponent<MeshFilter>().sharedMesh;
                 // Isolate signed alpha from the two environments' different height-fog ramps.
                 material.SetFloat("_FogHeightScale", 0f);
                 material.SetFloat("_FogHeightOffset", Shader.GetGlobalFloat("_CustomFogHeightFogStartY")
