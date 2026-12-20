@@ -1,7 +1,8 @@
 using System.Collections;
 using System.Linq;
-using NUnit.Framework;
+using Beatmap.Animations;
 using Beatmap.Info;
+using NUnit.Framework;
 using SimpleJSON;
 using Tests.Infrastructure;
 using UnityEngine;
@@ -20,6 +21,9 @@ namespace Tests.Editor
         private const string DirectTrackName = "scrubDirect";
         private const string ParentTrackName = "scrubParent";
         private const string ChildTrackName = "scrubChild";
+        private bool? previousAnimations;
+        private bool previousClockEnabled;
+        private AudioTimeSyncController rewindClock;
 
         // Seeks land inside the beat 4..6 interpolation, after the event (post-event hold), and before the first
         // event (restore), in an order that revisits beats and crosses the event window in both directions.
@@ -57,6 +61,83 @@ namespace Tests.Editor
             }
 
             yield break;
+        }
+
+        [UnityTest]
+        public IEnumerator RewindAcrossParentReassignmentRestoresEarlierParent()
+        {
+            previousAnimations = Settings.Instance.Animations;
+            Settings.Instance.Animations = true;
+            yield return TestUtils.ReloadMap(3, CreateParentReassignmentDifficulty(), beatsPerMinute: 100f);
+            TestUtils.CaptureCurrentMapAsSharedBaseline();
+
+            rewindClock = Object.FindAnyObjectByType<AudioTimeSyncController>();
+            previousClockEnabled = rewindClock.enabled;
+            rewindClock.enabled = false;
+            rewindClock.SongAudioSource.Stop();
+            Object.FindAnyObjectByType<UIMode>().SetUIMode(UIModeType.Preview, false);
+            Object.FindAnyObjectByType<CameraManager>().SelectCamera(CameraType.Playing);
+            yield return null;
+            yield return null;
+
+            var tracks = Object.FindAnyObjectByType<TracksManager>();
+            var trackA = tracks.GetAnimationTrack("A");
+            var trackB = tracks.GetAnimationTrack("B");
+            var trackC = tracks.GetAnimationTrack("C");
+            var tracksRoot = trackC.Track.SelfTransform.parent;
+
+            rewindClock.MoveToJsonTime(1.5f);
+            yield return null;
+            AssertTrackParent(trackA, trackB);
+            Assert.That(trackB.Parents, Is.Empty);
+            Assert.That(trackB.Track.SelfTransform.parent, Is.EqualTo(tracksRoot));
+
+            rewindClock.MoveToJsonTime(3.5f);
+            yield return null;
+            AssertTrackParent(trackA, trackC);
+            AssertTrackParent(trackB, trackA);
+
+            rewindClock.MoveToJsonTime(1.5f);
+            yield return null;
+            AssertTrackParent(trackA, trackB);
+            Assert.That(trackB.Parents, Is.Empty);
+            Assert.That(trackB.Track.SelfTransform.parent, Is.EqualTo(tracksRoot));
+        }
+
+        private static void AssertTrackParent(TrackAnimator child, TrackAnimator parent)
+        {
+            Assert.That(child.Parents, Is.EqualTo(new[] { parent }));
+            Assert.That(child.Track.SelfTransform.parent, Is.EqualTo(parent.Track.ObjectParentTransform));
+        }
+
+        private static JSONObject CreateParentReassignmentDifficulty()
+        {
+            var customEvents = new JSONArray();
+            customEvents.Add(AssignTrackParent(1f, "B", "A"));
+            customEvents.Add(AssignTrackParent(2f, "C", "A"));
+            customEvents.Add(AssignTrackParent(3f, "A", "B"));
+            return new JSONObject
+            {
+                ["version"] = "3.3.0",
+                ["customData"] = new JSONObject { ["customEvents"] = customEvents }
+            };
+        }
+
+        private static JSONObject AssignTrackParent(float beat, string parentTrack, string childTrack)
+        {
+            var childrenTracks = new JSONArray();
+            childrenTracks.Add(childTrack);
+            return new JSONObject
+            {
+                ["b"] = beat,
+                ["t"] = "AssignTrackParent",
+                ["d"] = new JSONObject
+                {
+                    ["childrenTracks"] = childrenTracks,
+                    ["parentTrack"] = parentTrack,
+                    ["worldPositionStays"] = true
+                }
+            };
         }
 
         // Synthetic aggregator reproduction of "G1ll35 d3 R415", mapped by Salty (BeatSaver ID: 4b476).
@@ -152,6 +233,23 @@ namespace Tests.Editor
         [UnityTearDown]
         public IEnumerator RestoreEmptySharedMap()
         {
+            if (previousAnimations.HasValue)
+            {
+                Object.FindAnyObjectByType<UIMode>().SetUIMode(UIModeType.Normal, false);
+                Object.FindAnyObjectByType<CameraManager>().SelectCamera(CameraType.Editing);
+                if (rewindClock != null)
+                {
+                    if (rewindClock.IsPlaying)
+                        TestUtils.PauseDeterministicPlayback(rewindClock);
+
+                    rewindClock.enabled = previousClockEnabled;
+                    rewindClock = null;
+                }
+
+                Settings.Instance.Animations = previousAnimations.Value;
+                previousAnimations = null;
+            }
+
             yield return TestUtils.ReloadMap(3, new JSONObject { ["version"] = "3.2.0" });
             TestUtils.CaptureCurrentMapAsSharedBaseline();
         }

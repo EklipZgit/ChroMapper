@@ -49,7 +49,8 @@ public class CustomEventGridContainer : BeatmapObjectContainerCollection<BaseCus
     private readonly List<FogAnimator> legacyFogAnimators = new();
     private readonly Dictionary<string, List<BaseCustomEvent>> parentAssignments = new();
     private readonly List<BaseCustomEvent> parentAssignmentTimeline = new();
-    private readonly HashSet<string> rewoundParentTracks = new();
+    private readonly HashSet<string> affectedParentTracks = new();
+    private readonly List<BaseCustomEvent> parentAssignmentsToReplay = new();
     private int appliedParentAssignmentCount;
     private readonly List<BaseCustomEvent> playerAssignments = new();
     private bool playerPreviewHasRoot;
@@ -83,7 +84,6 @@ public class CustomEventGridContainer : BeatmapObjectContainerCollection<BaseCus
         EventsByTrack = new Dictionary<string, List<BaseCustomEvent>>();
         parentAssignments.Clear();
         parentAssignmentTimeline.Clear();
-        rewoundParentTracks.Clear();
         appliedParentAssignmentCount = 0;
         playerAssignments.Clear();
         legacyFogBinding = null;
@@ -217,12 +217,14 @@ public class CustomEventGridContainer : BeatmapObjectContainerCollection<BaseCus
         if (ev.Type == "AssignTrackParent")
         {
             parentAssignmentTimeline.Remove(ev);
+            affectedParentTracks.Clear();
             foreach (var child in ParentChildren(ev))
             {
                 parentAssignments[child].Remove(ev);
-                RebuildParentAssignment(child);
+                affectedParentTracks.Add(child);
             }
-            appliedParentAssignmentCount = GetParentAssignmentCount(BeatmapContext.Atsc.CurrentJsonTime);
+
+            RebuildEditedParentAssignments();
         }
 
         if (ev.Type == "AssignPlayerToTrack")
@@ -308,6 +310,9 @@ public class CustomEventGridContainer : BeatmapObjectContainerCollection<BaseCus
                 tracksManager.GetAnimationTrack(ev.DataParentTrack);
                 parentAssignmentTimeline.Insert(
                     parentAssignmentTimeline.AsSpan().UpperBoundBy(ev, item => item, SortComparer), ev);
+                if (!loadingEvents)
+                    affectedParentTracks.Clear();
+
                 foreach (var child in ParentChildren(ev))
                 {
                     tracksManager.GetAnimationTrack(child);
@@ -319,11 +324,11 @@ public class CustomEventGridContainer : BeatmapObjectContainerCollection<BaseCus
 
                     assignments.Insert(assignments.AsSpan().UpperBoundBy(ev, item => item, SortComparer), ev);
                     if (!loadingEvents)
-                        RebuildParentAssignment(child);
+                        affectedParentTracks.Add(child);
                 }
 
                 if (!loadingEvents)
-                    appliedParentAssignmentCount = GetParentAssignmentCount(BeatmapContext.Atsc.CurrentJsonTime);
+                    RebuildEditedParentAssignments();
 
                 break;
             case "AssignPlayerToTrack":
@@ -393,16 +398,54 @@ public class CustomEventGridContainer : BeatmapObjectContainerCollection<BaseCus
         }
     }
 
-    private void RebuildParentAssignment(string child)
+    private void RebuildEditedParentAssignments()
     {
-        // Rebuild only the edited child from its surviving assignments, after discarding the old parent's pose.
-        tracksManager.ResetTrackParent(child);
         var time = GetParentAssignmentTime(BeatmapContext.Atsc.CurrentJsonTime);
-        foreach (var assignment in parentAssignments[child])
+        RebuildParentAssignments(time);
+        appliedParentAssignmentCount = GetParentAssignmentCount(time);
+    }
+
+    private void RebuildParentAssignments(float time)
+    {
+        // A link from a later assignment can make a valid earlier parent look like a descendant.
+        foreach (var child in affectedParentTracks)
         {
-            if (assignment.JsonTime <= time)
-                ApplyParentAssignment(assignment, child);
+            tracksManager.ResetTrackParent(child);
+            foreach (var assignment in parentAssignments[child])
+            {
+                if (assignment.JsonTime > time)
+                    break;
+
+                parentAssignmentsToReplay.Add(assignment);
+            }
         }
+
+        // Replay in callback order so worldPositionStays uses the hierarchy established by earlier assignments.
+        parentAssignmentsToReplay.Sort(SortComparer);
+        BaseCustomEvent previous = null;
+        foreach (var assignment in parentAssignmentsToReplay)
+        {
+            // An assignment with several affected children appears in each child's history.
+            if (ReferenceEquals(assignment, previous))
+                continue;
+
+            previous = assignment;
+            if (assignment.DataChildrenTracks is JSONString name)
+            {
+                ApplyParentAssignment(assignment, name.Value);
+            }
+            else if (assignment.DataChildrenTracks is JSONArray names)
+            {
+                for (var i = 0; i < names.Count; i++)
+                {
+                    var child = names[i].Value;
+                    if (affectedParentTracks.Contains(child))
+                        ApplyParentAssignment(assignment, child);
+                }
+            }
+        }
+
+        parentAssignmentsToReplay.Clear();
     }
 
     private float GetParentAssignmentTime(float jsonTime)
@@ -418,7 +461,7 @@ public class CustomEventGridContainer : BeatmapObjectContainerCollection<BaseCus
     }
 
     private int GetParentAssignmentCount(float jsonTime) =>
-        parentAssignmentTimeline.AsSpan().UpperBoundBy(GetParentAssignmentTime(jsonTime), assignment => assignment.JsonTime);
+        parentAssignmentTimeline.AsSpan().UpperBoundBy(jsonTime, assignment => assignment.JsonTime);
 
     private void SynchronizeParentAssignments() =>
         SynchronizeParentAssignmentsAt(BeatmapContext.Atsc.CurrentJsonTime);
@@ -432,7 +475,8 @@ public class CustomEventGridContainer : BeatmapObjectContainerCollection<BaseCus
 
     private void SynchronizeParentAssignmentsAt(float jsonTime)
     {
-        var count = GetParentAssignmentCount(jsonTime);
+        var time = GetParentAssignmentTime(jsonTime);
+        var count = GetParentAssignmentCount(time);
         if (count == appliedParentAssignmentCount)
             return;
 
@@ -440,14 +484,14 @@ public class CustomEventGridContainer : BeatmapObjectContainerCollection<BaseCus
         tracksManager.ObjectAnimationUpdates.InvalidateNoteLookHistory();
         if (count < appliedParentAssignmentCount)
         {
-            rewoundParentTracks.Clear();
+            affectedParentTracks.Clear();
             for (var index = count; index < appliedParentAssignmentCount; index++)
             {
                 foreach (var child in ParentChildren(parentAssignmentTimeline[index]))
-                    rewoundParentTracks.Add(child);
+                    affectedParentTracks.Add(child);
             }
-            foreach (var child in rewoundParentTracks)
-                RebuildParentAssignment(child);
+
+            RebuildParentAssignments(time);
         }
         else
         {
