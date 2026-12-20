@@ -15,7 +15,12 @@ public sealed class TimelineParticleSystem : MonoBehaviour
     private ParticleSystem.Particle[] fixedParticles;
     private ParticleSystem.PlaybackState fixedState;
     private int fixedParticleCount;
+    private Color? fixedLightColor;
     private bool hasFractionalSimulation;
+    private ParticleSystemEffect colorSource;
+    private bool hasColorSource;
+
+    private Color? ParticleLightColor => hasColorSource ? colorSource.AppliedColor : null;
 
     private sealed class Checkpoint
     {
@@ -23,6 +28,7 @@ public sealed class TimelineParticleSystem : MonoBehaviour
         public int ParticleCount;
         public ParticleSystem.Particle[] Particles;
         public ParticleSystem.PlaybackState State;
+        public Color? LightColor;
         public Matrix4x4 EmitterTransform;
     }
 
@@ -58,6 +64,12 @@ public sealed class TimelineParticleSystem : MonoBehaviour
             clock.OnTimeChanged += UpdateTime;
             UpdateTime();
         }
+    }
+
+    internal void BindColorSource(ParticleSystemEffect source)
+    {
+        colorSource = source;
+        hasColorSource = true;
     }
 
     private void OnEnable()
@@ -102,8 +114,7 @@ public sealed class TimelineParticleSystem : MonoBehaviour
         }
         else if (hasFractionalSimulation)
         {
-            particles.SetPlaybackState(fixedState);
-            particles.SetParticles(fixedParticles, fixedParticleCount);
+            RestoreParticles(fixedState, fixedParticles, fixedParticleCount, ref fixedLightColor);
             hasFractionalSimulation = false;
         }
         while (currentFrame < frame)
@@ -121,6 +132,7 @@ public sealed class TimelineParticleSystem : MonoBehaviour
             // Restore the fixed emission and particle state before the next update so fractional previews never accumulate into its history.
             fixedState = particles.GetPlaybackState();
             fixedParticleCount = particles.GetParticles(fixedParticles);
+            fixedLightColor = ParticleLightColor;
             particles.Simulate(remainder, false, false, false);
             hasFractionalSimulation = true;
         }
@@ -143,6 +155,7 @@ public sealed class TimelineParticleSystem : MonoBehaviour
         checkpoint.Frame = currentFrame;
         checkpoint.ParticleCount = particles.GetParticles(checkpoint.Particles);
         checkpoint.State = particles.GetPlaybackState();
+        checkpoint.LightColor = ParticleLightColor;
         checkpoint.EmitterTransform = transform.localToWorldMatrix;
     }
 
@@ -165,10 +178,27 @@ public sealed class TimelineParticleSystem : MonoBehaviour
         {
             return false;
         }
-        particles.SetPlaybackState(nearest.State);
-        particles.SetParticles(nearest.Particles, nearest.ParticleCount);
+        RestoreParticles(nearest.State, nearest.Particles, nearest.ParticleCount, ref nearest.LightColor);
         currentFrame = nearest.Frame;
         hasFractionalSimulation = false;
         return true;
+    }
+
+    private void RestoreParticles(
+        in ParticleSystem.PlaybackState state,
+        ParticleSystem.Particle[] buffer,
+        int count,
+        ref Color? snapshotColor)
+    {
+        // A light callback can change the live color before simulation restores an older snapshot.
+        if (ParticleLightColor is Color currentColor
+            && (snapshotColor is not Color savedColor || !currentColor.Equals(savedColor)))
+        {
+            ParticleSystemEffect.ApplyParticleColor(buffer, count, currentColor);
+            snapshotColor = currentColor;
+        }
+
+        particles.SetPlaybackState(state);
+        particles.SetParticles(buffer, count);
     }
 }
