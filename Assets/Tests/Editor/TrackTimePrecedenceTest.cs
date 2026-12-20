@@ -1,9 +1,11 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Beatmap.Animations;
 using Beatmap.Base;
 using Beatmap.Containers;
+using Beatmap.Info;
 using NUnit.Framework;
 using SimpleJSON;
 using Tests.Infrastructure;
@@ -212,6 +214,82 @@ namespace Tests.Editor
             AssertLiveTrackTimePose("B");
             yield return TestUtils.AdvanceDeterministicPlaybackAndSettle(clock, 7.25f);
             AssertLiveTrackTimePose("A", true);
+        }
+
+        // A wall on a track whose "time" animation is frozen lives until its frozen track time passes the
+        // tail, not its raw despawn window. A stopped seek past the raw window must keep the wall loaded:
+        // recycling it from inside OnTimeChanged's container iteration both loses the wall and corrupts
+        // the iteration itself.
+        [UnityTest]
+        public IEnumerator StoppedSeekPastFrozenWallDespawnWindowKeepsWallLoaded()
+        {
+            Settings.Instance.Animations = true;
+            yield return TestUtils.ReloadMap(
+                3,
+                JSON.Parse(@"
+                    {
+                        ""version"":""3.2.0"",
+                        ""obstacles"":[
+                            {""b"":10,""x"":1,""y"":0,""d"":2,""w"":1,""h"":1,
+                                ""customData"":{""track"":""frozenWall""}}
+                        ],
+                        ""customData"":{""customEvents"":[
+                            {""b"":0,""t"":""AnimateTrack"",""d"":{""track"":""frozenWall"",""duration"":40,
+                                ""time"":[[0.5,0]]}}
+                        ]}
+                    }"),
+                beatsPerMinute: 120,
+                environmentName: "DefaultEnvironment",
+                songLengthSeconds: 60,
+                difficultyInfo: new InfoDifficulty(new InfoDifficultySet { Characteristic = "Standard" })
+                {
+                    Difficulty = "ExpertPlus",
+                    NoteJumpSpeed = 16f,
+                    NoteStartBeatOffset = 0f,
+                    CustomRequirements = new List<string> { "Noodle Extensions", "Chroma" },
+                    LightshowFileName = "MissingTestLightshow.dat"
+                });
+
+            clock = Object.FindAnyObjectByType<AudioTimeSyncController>();
+            previousClockEnabled = clock.enabled;
+            clock.enabled = false;
+            clock.SongAudioSource.Stop();
+            mode = Object.FindAnyObjectByType<UIMode>();
+            cameras = Object.FindAnyObjectByType<CameraManager>();
+            var walls = Object.FindAnyObjectByType<ObstacleGridContainer>();
+            var frozenWall = walls.MapObjects.Single();
+            mode.SetUIMode(UIModeType.Preview, false);
+            cameras.SelectCamera(CameraType.Playing);
+            yield return null;
+            yield return null;
+
+            // Land inside the raw lifetime window first so the frozen wall spawns before the regression path.
+            clock.MoveToJsonTime(11f);
+            yield return null;
+            yield return null;
+            Assert.That(walls.LoadedContainers.ContainsKey(frozenWall), Is.True,
+                "The frozen wall must be loaded inside its raw lifetime window before the reproducing seek.");
+
+            InvalidOperationException enumerationError = null;
+            try
+            {
+                // Beat 20 is past the wall's raw despawn window (~beat 14); only the frozen track retains it.
+                clock.MoveToJsonTime(20f);
+            }
+            catch (InvalidOperationException exception)
+            {
+                enumerationError = exception;
+            }
+            yield return null;
+            yield return null;
+
+            Assert.That(enumerationError, Is.Null,
+                "A stopped seek past the frozen wall's raw despawn window must not mutate LoadedContainers "
+                    + $"during OnTimeChanged enumeration. Thrown: {enumerationError}");
+            Assert.That(walls.LoadedContainers.TryGetValue(frozenWall, out var container), Is.True,
+                "The frozen wall must stay loaded after seeking past its raw despawn window.");
+            Assert.That(container != null && container.gameObject.activeInHierarchy, Is.True,
+                "The frozen wall container must stay active after the stopped seek.");
         }
 
         private static void AssertLiveTrackTimePose(string expectedTrack, bool requireDistinctControls = false)

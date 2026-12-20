@@ -7,8 +7,8 @@ using Beatmap.Base;
 /// </summary>
 /// <remarks>
 /// MapObjects stays ordered by hit beat, but custom HalfJumpDuration values can change spawn order.
-/// With Offset 2, a beat-12 note with HalfJumpDuration 8 spawns at beat 4 minus jumpTime,
-/// before a beat-10 note with HalfJumpDuration 2 spawns at beat 8 minus jumpTime. The hit-time
+/// With Offset 2, a beat-12 note with HalfJumpDuration 8 spawns at beat 4 minus the pre-spawn lead,
+/// before a beat-10 note with HalfJumpDuration 2 spawns at beat 8 minus the pre-spawn lead. The hit-time
 /// walk stops at the beat-10 note and would miss the beat-12 note until it was already late.
 /// Keep a separate spawn-time order and the original map indices required by callbacks.
 /// </remarks>
@@ -16,32 +16,32 @@ internal sealed class EarlyNoteSpawnIndex
 {
     private readonly List<(float DueTime, int MapIndex, BaseObject Note)> pending = new();
     private readonly HashSet<BaseObject> emitted = new();
-    private readonly float jumpTime;
     private float indexedOffset = float.NaN;
+    private float indexedPreSpawnLead = float.NaN;
     // Advance through the sorted entries without removing or shifting them during playback.
     private int nextPendingIndex;
 
-    public EarlyNoteSpawnIndex(float jumpTime) => this.jumpTime = jumpTime;
-
     // Starting playback establishes a new hit-time cursor, so previous emissions no longer apply.
-    public void Reset(IReadOnlyList<BaseNote> notes, int nextNoteIndex, float offset)
+    public void Reset(IReadOnlyList<BaseNote> notes, int nextNoteIndex, float offset, float preSpawnLead)
     {
         emitted.Clear();
-        Rebuild(notes, nextNoteIndex, offset);
+        Rebuild(notes, nextNoteIndex, offset, preSpawnLead);
     }
 
-    public void RebuildIfOffsetChanged(IReadOnlyList<BaseNote> notes, int nextNoteIndex, float offset)
+    public void RebuildIfOffsetChanged(IReadOnlyList<BaseNote> notes, int nextNoteIndex, float offset, float preSpawnLead)
     {
-        if (offset != indexedOffset) Rebuild(notes, nextNoteIndex, offset);
+        if (offset != indexedOffset || preSpawnLead != indexedPreSpawnLead)
+            Rebuild(notes, nextNoteIndex, offset, preSpawnLead);
     }
 
     // Only notes with HalfJumpDuration above offset need this index, but that can include the whole
     // remaining map. Rebuilding scans that range and sorts the candidates once, keeping frame queries
     // proportional to due entries. Note edits also require a rebuild because stored map indices change.
     // Preserve emission markers across rebuilds so an offset change or edit cannot emit a note twice.
-    public void Rebuild(IReadOnlyList<BaseNote> notes, int nextNoteIndex, float offset)
+    public void Rebuild(IReadOnlyList<BaseNote> notes, int nextNoteIndex, float offset, float preSpawnLead)
     {
         indexedOffset = offset;
+        indexedPreSpawnLead = preSpawnLead;
         pending.Clear();
         nextPendingIndex = 0;
         for (var i = Math.Max(0, nextNoteIndex); i < notes.Count; ++i)
@@ -49,7 +49,7 @@ internal sealed class EarlyNoteSpawnIndex
             var note = notes[i];
             if (note.HalfJumpDuration > offset && !emitted.Contains(note))
             {
-                pending.Add((note.SongBpmTime - Math.Max(note.HalfJumpDuration, offset) - jumpTime, i, note));
+                pending.Add((note.SongBpmTime - Math.Max(note.HalfJumpDuration, offset) - preSpawnLead, i, note));
             }
         }
 

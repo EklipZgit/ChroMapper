@@ -48,6 +48,11 @@ public class Track : MonoBehaviour
     // this number also pulled from my ass, song bpm time
     public const float JUMP_TIME = 2f;
 
+    internal static float GetPreSpawnLeadBeats() =>
+        Mathf.Max(
+            JUMP_TIME,
+            FloorDurationSeconds * BeatSaberSongContainer.Instance.Info.BeatsPerMinute / 60f);
+
     public void Awake() => zScale = IgnoreZScale ? 1f : BeatmapConstant.LaneSize;
 
     public void OnEnable()
@@ -157,7 +162,9 @@ public class Track : MonoBehaviour
             // Native obstacles keep traveling and add a cubic 500m throw once the tail clears the player.
             if (gridObject is BaseObstacle && time > despawnThrowStart)
             {
-                var throwT = (time - despawnThrowStart) / despawnThrowDuration;
+                var throwT = despawnThrowDuration > 1e-4f
+                    ? Mathf.Min((time - despawnThrowStart) / despawnThrowDuration, 10f)
+                    : 1f;
                 z -= JUMP_FAR * throwT * throwT * throwT;
             }
         }

@@ -793,11 +793,12 @@ public abstract class BeatmapObjectContainerCollection<T> : BeatmapObjectContain
         }
 
         // Keep more nodes ahead of the grid, including every event sharing either boundary beat.
-        var middle = objects.LowerBoundBy(BeatmapContext.Atsc.CurrentSongBpmTime, obj => obj.SongBpmTime);
+        var cursorTime = BeatmapContext.Atsc.CurrentSongBpmTime;
+        var middle = objects.LowerBoundBy(cursorTime, obj => obj.SongBpmTime);
         var start = Math.Max(first, middle - targetCount / 4);
         var last = Math.Min(end - 1, middle + targetCount * 3 / 4 - 1);
-        lowerBound = Math.Max(lowerBound, objects[start].SongBpmTime);
-        upperBound = Math.Min(upperBound, objects[last].SongBpmTime);
+        lowerBound = Math.Max(lowerBound, Math.Min(cursorTime, objects[start].SongBpmTime));
+        upperBound = Math.Min(upperBound, Math.Max(cursorTime, objects[last].SongBpmTime));
         return true;
     }
 
@@ -829,7 +830,7 @@ public abstract class BeatmapObjectContainerCollection<T> : BeatmapObjectContain
                 {
                     case BaseObstacle obs
                         when obs.SongBpmTime > upperBound
-                            || (obs.SongBpmTime < lowerBound && obs.SongBpmTime + obs.Duration < lowerBound):
+                            || (obs.SongBpmTime < lowerBound && obs.SongBpmTime + obs.DurationSongBpmTime < lowerBound):
                     case BaseSlider slider when slider.SongBpmTime > upperBound || slider.TailSongBpmTime < lowerBound:
                     case not null when obj is not BaseObstacle
                         && (obj.SongBpmTime > upperBound || obj.SongBpmTime < lowerBound)
@@ -883,7 +884,7 @@ public abstract class BeatmapObjectContainerCollection<T> : BeatmapObjectContain
                 continue;
             }
 
-            if (obj is BaseObstacle obs && obs.SongBpmTime < lowerBound && obs.SongBpmTime + obs.Duration >= lowerBound)
+            if (obj is BaseObstacle obs && obs.SongBpmTime < lowerBound && obs.SongBpmTime + obs.DurationSongBpmTime >= lowerBound)
             {
                 CreateContainerFromPool(obj);
             }

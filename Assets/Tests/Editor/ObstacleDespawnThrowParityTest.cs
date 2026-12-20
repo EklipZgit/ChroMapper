@@ -26,6 +26,7 @@ namespace Tests.Editor
         private const float ThrowDistance = 500f;
 
         private bool previousAnimations;
+        private bool previousClockEnabled;
         private float previousFov;
         private float previousCameraOffset;
         private AudioTimeSyncController clock;
@@ -94,12 +95,105 @@ namespace Tests.Editor
                 });
             TestUtils.CaptureCurrentMapAsSharedBaseline();
             clock = Object.FindAnyObjectByType<AudioTimeSyncController>();
+            previousClockEnabled = clock.enabled;
             clock.enabled = false;
             clock.SongAudioSource.Stop();
             mode = Object.FindAnyObjectByType<UIMode>();
             cameras = Object.FindAnyObjectByType<CameraManager>();
             mode.SetUIMode(UIModeType.Preview, false);
             cameras.SelectCamera(CameraType.Playing);
+        }
+
+        // A noteJumpStartBeatOffset can shrink a wall's half jump to exactly the 0.15-second avoid-mark
+        // offset, leaving zero throw duration. The cubic throw must treat that as already complete
+        // instead of dividing by zero and writing an infinite transform.
+        [UnityTest]
+        public IEnumerator StoppedSeekPastZeroThrowDurationWallKeepsTransformsFinite()
+        {
+            Settings.Instance.Animations = true;
+            // 200 BPM and NJS 16: noteJumpStartBeatOffset -1.5 leaves a 0.5-beat half jump, exactly the
+            // 0.15-second avoid-mark offset, so despawnThrowDuration is 0. Beat 12.75 lands past
+            // despawnThrowStart (wall end 12 + 0.5 beats) but inside the retained lifetime ending at 14.
+            yield return TestUtils.ReloadMap(
+                3,
+                JSON.Parse(@"
+                    {
+                        ""version"":""3.2.0"",
+                        ""obstacles"":[
+                            {""b"":10,""x"":1,""y"":0,""d"":2,""w"":1,""h"":1,
+                                ""customData"":{""noteJumpStartBeatOffset"":-1.5}}
+                        ]
+                    }"),
+                beatsPerMinute: 200f,
+                environmentName: "DefaultEnvironment",
+                songLengthSeconds: 60,
+                difficultyInfo: new InfoDifficulty(new InfoDifficultySet { Characteristic = "Standard" })
+                {
+                    Difficulty = "ExpertPlus",
+                    NoteJumpSpeed = 16f,
+                    NoteStartBeatOffset = 0f,
+                    CustomRequirements = new List<string> { "Noodle Extensions", "Chroma" },
+                    LightshowFileName = "MissingTestLightshow.dat"
+                });
+
+            clock = Object.FindAnyObjectByType<AudioTimeSyncController>();
+            previousClockEnabled = clock.enabled;
+            clock.enabled = false;
+            clock.SongAudioSource.Stop();
+            mode = Object.FindAnyObjectByType<UIMode>();
+            cameras = Object.FindAnyObjectByType<CameraManager>();
+            mode.SetUIMode(UIModeType.Preview, false);
+            cameras.SelectCamera(CameraType.Playing);
+            yield return null;
+            yield return null;
+
+            // A throwT division by zero assigns a -Infinity localPosition z, which Unity rejects with a
+            // transform error. Watch for it directly because the reload's perf logs are plain output.
+            var transformErrors = new List<string>();
+            void CaptureTransformError(string message, string stackTrace, LogType type)
+            {
+                if ((type == LogType.Error || type == LogType.Exception)
+                    && (message.Contains("NaN") || message.Contains("Infinity")))
+                {
+                    transformErrors.Add(message);
+                }
+            }
+            Application.logMessageReceived += CaptureTransformError;
+            try
+            {
+                clock.MoveToJsonTime(12.75f);
+                yield return null;
+                yield return null;
+            }
+            finally
+            {
+                Application.logMessageReceived -= CaptureTransformError;
+            }
+
+            Assert.That(transformErrors, Is.Empty,
+                "The zero-duration throw must not write a NaN or Infinity transform: "
+                    + string.Join(" | ", transformErrors));
+
+            var walls = Object.FindAnyObjectByType<ObstacleGridContainer>();
+            Assert.That(walls.MapObjects, Has.Count.EqualTo(1),
+                "The fixture must contain exactly the authored offset wall.");
+            var offsetWall = walls.MapObjects.Single();
+            if (walls.LoadedContainers.TryGetValue(offsetWall, out var container))
+            {
+                AssertFinite(container.transform.localPosition, "wall container localPosition");
+                var parent = container.transform.parent;
+                Assert.That(parent == null, Is.False,
+                    "The spawned wall must stay parented under its animation track's object parent.");
+                AssertFinite(parent.localPosition, "track object-parent localPosition");
+            }
+        }
+
+        private static void AssertFinite(Vector3 position, string label)
+        {
+            Assert.That(
+                float.IsFinite(position.x) && float.IsFinite(position.y) && float.IsFinite(position.z),
+                Is.True,
+                $"{label} must stay finite after the stopped seek; got {position}.");
         }
 
         private void CheckWallZ(float wallBeat, float duration, int rotation, float beat)
@@ -141,6 +235,8 @@ namespace Tests.Editor
                 mode.SetUIMode(UIModeType.Normal, false);
                 cameras.SelectCamera(CameraType.Editing);
             }
+            if (clock != null)
+                clock.enabled = previousClockEnabled;
             Settings.Instance.Animations = previousAnimations;
             Settings.Instance.PlayerCameraFOV = previousFov;
             Settings.Instance.PlayerCameraOffsetZ = previousCameraOffset;

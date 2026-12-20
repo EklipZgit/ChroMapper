@@ -173,10 +173,11 @@ public class NoteGridContainer : BeatmapObjectContainerCollection<BaseNote>
             var walkStart = span.LowerBoundBy(time + spawnOffset, obj => obj.SongBpmTime);
             var spawnFloor = walkStart < span.Length ? span[walkStart].JsonTime : float.PositiveInfinity;
 
+            var preSpawnLead = Track.GetPreSpawnLeadBeats();
             // Hit-time order differs from jump-in order. Bound the query by the longest current jump,
             // then check each candidate so a short-jump note cannot hide a later long-jump note.
             var upperBound = UIMode.AnimationMode
-                ? Mathf.Max(time + spawnOffset, time + Mathf.Max(jumpDurations.Maximum, spawnOffset) + Track.JUMP_TIME)
+                ? Mathf.Max(time + spawnOffset, time + Mathf.Max(jumpDurations.Maximum, spawnOffset) + preSpawnLead)
                 : time + spawnOffset;
             // Fake notes remain alive after their hit beat. Bound the backward query by the longest jump,
             // then check each note's lifetime without scanning earlier parts of the map.
@@ -194,6 +195,7 @@ public class NoteGridContainer : BeatmapObjectContainerCollection<BaseNote>
                     time,
                     spawnOffset,
                     UIMode.AnimationMode,
+                    preSpawnLead,
                     retainedNotes));
             foreach (var note in retainedNotes)
             {
@@ -231,6 +233,7 @@ public class NoteGridContainer : BeatmapObjectContainerCollection<BaseNote>
         private readonly float time;
         private readonly float spawnOffset;
         private readonly bool animationLookahead;
+        private readonly float preSpawnLead;
         private readonly HashSet<BaseNote> retainedNotes;
 
         public PausedGameplayNoteFilter(
@@ -240,6 +243,7 @@ public class NoteGridContainer : BeatmapObjectContainerCollection<BaseNote>
             float time,
             float spawnOffset,
             bool animationLookahead,
+            float preSpawnLead,
             HashSet<BaseNote> retainedNotes)
         {
             this.despawnFloor = despawnFloor;
@@ -248,6 +252,7 @@ public class NoteGridContainer : BeatmapObjectContainerCollection<BaseNote>
             this.time = time;
             this.spawnOffset = spawnOffset;
             this.animationLookahead = animationLookahead;
+            this.preSpawnLead = preSpawnLead;
             this.retainedNotes = retainedNotes;
         }
 
@@ -266,7 +271,7 @@ public class NoteGridContainer : BeatmapObjectContainerCollection<BaseNote>
             if (note.JsonTime < spawnFloor)
                 return retainedNotes.Contains(note);
             var lookahead = animationLookahead
-                ? Mathf.Max(note.HalfJumpDuration, spawnOffset) + Track.JUMP_TIME
+                ? Mathf.Max(note.HalfJumpDuration, spawnOffset) + preSpawnLead
                 : spawnOffset;
             return note.SongBpmTime <= time + lookahead;
         }

@@ -36,7 +36,7 @@ public class BeatmapObjectCallbackController : MonoBehaviour
 
     // Notes are ordered by hit time, but custom jump durations can make later notes start jumping
     // before earlier ones. This index lets us also find notes by jump-in time.
-    private readonly EarlyNoteSpawnIndex earlyNoteSpawns = new(Track.JUMP_TIME);
+    private readonly EarlyNoteSpawnIndex earlyNoteSpawns = new();
 
     public event Action<bool, int, BaseObject> OnNotePassedThreshold;
     public event Action<bool, int> OnRecursiveNoteCheckFinished;
@@ -91,13 +91,14 @@ public class BeatmapObjectCallbackController : MonoBehaviour
         if (timeSyncController.IsPlaying)
         {
             curTime = UseAudioTime ? timeSyncController.CurrentAudioBeats : timeSyncController.CurrentSongBpmTime;
-            earlyNoteSpawns.RebuildIfOffsetChanged(noteGridContainer.MapObjects, nextNoteIndex, Offset);
-            RecursiveCheckNotes(true, true);
+            var preSpawnLead = Track.GetPreSpawnLeadBeats();
+            earlyNoteSpawns.RebuildIfOffsetChanged(noteGridContainer.MapObjects, nextNoteIndex, Offset, preSpawnLead);
+            RecursiveCheckNotes(true, true, preSpawnLead);
             RecursiveCheckEvents(true, true);
 
             if (chainGridContainer != null)
             {
-                RecursiveCheckChains(true, true);
+                RecursiveCheckChains(true, true, preSpawnLead);
             }
         }
     }
@@ -126,7 +127,7 @@ public class BeatmapObjectCallbackController : MonoBehaviour
         nextNoteIndex = noteGridContainer.MapObjects.BinarySearchBy(songTime + Offset, obj => obj.SongBpmTime);
         if (nextNoteIndex < 0) nextNoteIndex = ~nextNoteIndex;
 
-        earlyNoteSpawns.Reset(noteGridContainer.MapObjects, nextNoteIndex, Offset);
+        earlyNoteSpawns.Reset(noteGridContainer.MapObjects, nextNoteIndex, Offset, Track.GetPreSpawnLeadBeats());
 
         OnRecursiveNoteCheckFinished?.Invoke(natural, nextNoteIndex - 1);
     }
@@ -149,7 +150,7 @@ public class BeatmapObjectCallbackController : MonoBehaviour
         OnRecursiveChainCheckFinished?.Invoke(natural, nextChainIndex - 1);
     }
 
-    private void RecursiveCheckNotes(bool init, bool natural)
+    private void RecursiveCheckNotes(bool init, bool natural, float preSpawnLead)
     {
         var objects = noteGridContainer.MapObjects;
         var useAnimationsOffset = useOffsetFromConfig && !useDespawnOffset && UIMode.AnimationMode;
@@ -161,7 +162,7 @@ public class BeatmapObjectCallbackController : MonoBehaviour
                 nextNoteIndex++;
                 continue;
             }
-            var offset = useAnimationsOffset ? Math.Max(obj.HalfJumpDuration, Offset) + Track.JUMP_TIME : Offset;
+            var offset = useAnimationsOffset ? Math.Max(obj.HalfJumpDuration, Offset) + preSpawnLead : Offset;
 
             if (obj.SongBpmTime > curTime + offset) break;
 
@@ -199,14 +200,14 @@ public class BeatmapObjectCallbackController : MonoBehaviour
         }
     }
 
-    private void RecursiveCheckChains(bool init, bool natural)
+    private void RecursiveCheckChains(bool init, bool natural, float preSpawnLead)
     {
         var objects = chainGridContainer.MapObjects;
         var useAnimationsOffset = useOffsetFromConfig && !useDespawnOffset && UIMode.AnimationMode;
         while (nextChainIndex < objects.Count)
         {
             var obj = objects[nextChainIndex];
-            var offset = useAnimationsOffset ? Math.Max(obj.HalfJumpDuration, Offset) + Track.JUMP_TIME : Offset;
+            var offset = useAnimationsOffset ? Math.Max(obj.HalfJumpDuration, Offset) + preSpawnLead : Offset;
 
             if (obj.TailSongBpmTime > curTime + offset) return;
 
@@ -219,7 +220,7 @@ public class BeatmapObjectCallbackController : MonoBehaviour
     {
         OnObjSpawn(obj, ref nextNoteIndex);
         if (timeSyncController.IsPlaying)
-            earlyNoteSpawns.Rebuild(noteGridContainer.MapObjects, nextNoteIndex, Offset);
+            earlyNoteSpawns.Rebuild(noteGridContainer.MapObjects, nextNoteIndex, Offset, Track.GetPreSpawnLeadBeats());
     }
 
     private void NoteGridContainerOnObjectDeleted(BaseObject obj)
@@ -227,7 +228,7 @@ public class BeatmapObjectCallbackController : MonoBehaviour
         OnObjDeleted(obj, ref nextNoteIndex);
         if (!timeSyncController.IsPlaying) return;
         earlyNoteSpawns.ForgetEmission(obj);
-        earlyNoteSpawns.Rebuild(noteGridContainer.MapObjects, nextNoteIndex, Offset);
+        earlyNoteSpawns.Rebuild(noteGridContainer.MapObjects, nextNoteIndex, Offset, Track.GetPreSpawnLeadBeats());
     }
 
     private void GridContainerOnObjectSpawnedGrid(BaseObject obj) => OnObjSpawn(obj, ref nextEventIndex);

@@ -266,8 +266,14 @@ public class ObstacleGridContainer : BeatmapObjectContainerCollection<BaseObstac
             return;
         if (!BeatmapContext.Atsc.IsPlaying)
         {
-            foreach (ObstacleContainer wall in LoadedContainers.Values)
-                wall.Animator.ApplyStoppedSeek();
+            for (var index = ObjectsWithContainers.Count - 1; index >= 0; index--)
+            {
+                if (index < ObjectsWithContainers.Count
+                    && LoadedContainers.TryGetValue(ObjectsWithContainers[index], out var container))
+                {
+                    ((ObstacleContainer)container).Animator.ApplyStoppedSeek();
+                }
+            }
             return;
         }
 

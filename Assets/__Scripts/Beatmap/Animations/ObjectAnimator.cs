@@ -1270,7 +1270,7 @@ namespace Beatmap.Animations
                 UpdateAnimatedLife(obj, time);
                 if (ShouldRecycle)
                 {
-                    var despawnTime = WorldPosition.Count == 0 && !obj.CustomFake
+                    var despawnTime = isNoteContainer && WorldPosition.Count == 0 && !obj.CustomFake
                         ? obj.SongBpmTime
                         : timeEnd;
                     if (time > despawnTime || fakeNoteFinished)
@@ -2313,19 +2313,13 @@ namespace Beatmap.Animations
         }
 
         private void UpdateAnimatedLife(BaseGrid obj, float animationTime)
-
         {
-
+            var lifeEnd = isNoteContainer ? obj.SongBpmTime : timeEnd;
             AnimatedLife =
-
-                (time != null && time < obj.SongBpmTime)
-
+                (time != null && time < lifeEnd)
                 || WorldPosition.Count > 0
-
                 || (obj.CustomFake && animationTime < timeEnd);
-
         }
-
 
 
         // Birth sampling must not move the playhead or rewrite live tracks during a seek.

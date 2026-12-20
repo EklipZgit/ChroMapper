@@ -30,7 +30,7 @@ namespace Beatmap.Shared
             for (var index = 0; index < walls.Count; index++)
             {
                 var wall = walls[index];
-                maximumEnds[leafCount + index] = wall.SongBpmTime + wall.Duration;
+                maximumEnds[leafCount + index] = wall.SongBpmTime + wall.DurationSongBpmTime;
             }
             for (var index = leafCount - 1; index > 0; index--)
             {
