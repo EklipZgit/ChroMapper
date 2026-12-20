@@ -14,7 +14,11 @@ namespace Beatmap.Containers
 {
     public class GeometryContainer : ObjectContainer
     {
+        private static int environmentLayer;
         private static Mesh triangleMesh = null;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void InitializeEnvironmentLayer() => environmentLayer = LayerMask.NameToLayer("Environment");
 
         public override BaseObject ObjectData
         {
@@ -191,7 +195,7 @@ namespace Beatmap.Containers
                 : (PrimitiveType)geometryType;
             var shape = GameObject.CreatePrimitive(primitiveType);
             shape.transform.SetParent(container.transform);
-            shape.layer = container.gameObject.layer;
+            shape.layer = environmentLayer;
             container.MpbController.Renderers = new() { shape.GetComponent<MeshRenderer>() };
 
             var collider = shape.GetComponent<Collider>();
@@ -224,6 +228,7 @@ namespace Beatmap.Containers
             shape.SetActive(false);
             var selectionCollider = shape.AddComponent<IntersectionCollider>();
             selectionCollider.Mesh = mesh;
+            selectionCollider.CollisionLayerOverride = container.gameObject.layer;
             container.Colliders.Add(selectionCollider);
             shape.SetActive(true);
 

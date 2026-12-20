@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Beatmap.Base.Customs;
+using Beatmap.Containers;
 using NUnit.Framework;
 using SimpleJSON;
 using Tests.Infrastructure;
@@ -30,6 +32,89 @@ namespace Tests.Editor
         private ReflectionFrameObserver observer;
         private bool previousAnimations;
         private bool capturedAnimations;
+
+        [UnityTest]
+        public IEnumerator CollidableChromaGeometryShortensNativeLaser()
+        {
+            const float cubeDistance = 5f;
+            const float cubeSize = 4f;
+            yield return ReloadColliderReflectionMap();
+            var context = PrepareColliderContext();
+            context.Atsc.MoveToJsonTime(targetJsonTime);
+            yield return null;
+            var previewCamera = context.CameraManager.SelectedCameraController.Camera;
+            previewCamera.Render();
+            Physics.SyncTransforms();
+
+            // Use a lit beam with room for the cube in front of its first native hit.
+            var laser = context.Lasers.FirstOrDefault(
+                candidate => candidate.CanRefreshCollision
+                    && candidate.MainParametricLight.Light.Length > cubeDistance
+                    && !Physics.Raycast(
+                        candidate.transform.position,
+                        candidate.transform.up,
+                        cubeDistance,
+                        candidate.EnvironmentLayerMask));
+            Assert.That(laser, Is.Not.Null, "The fixture has no active native laser with a clear first five units.");
+            Assert.That(laser.EnvironmentLayerMask.value, Is.EqualTo(LayerMask.GetMask("Environment")));
+            var light = laser.MainParametricLight.Light;
+            var originalLength = light.CollisionLength;
+            var beam = new Ray(laser.transform.position, laser.transform.up);
+            var collection = Object.FindAnyObjectByType<GeometryGridContainer>();
+
+            var control = SpawnGeometryOnBeam(collection, beam, cubeDistance, cubeSize, false);
+            yield return null;
+            Assert.That(control.GetComponent<Collider>(), Is.Null);
+            previewCamera.Render();
+            Assert.That(light.CollisionLength, Is.EqualTo(originalLength).Within(collisionTolerance));
+
+            var shape = SpawnGeometryOnBeam(collection, beam, cubeDistance, cubeSize, true);
+            yield return null;
+            var collider = shape.GetComponent<Collider>();
+            Assert.That(collider, Is.Not.Null);
+            Assert.That(laser.CanRefreshCollision, Is.True, "The native laser must still be lit after spawning geometry.");
+            previewCamera.Render();
+            Physics.SyncTransforms();
+            var coveringMask = laser.EnvironmentLayerMask.value | (1 << shape.layer);
+            Assert.That(Physics.Raycast(beam, out var hit, light.Length, coveringMask), Is.True);
+            Assert.That(hit.collider, Is.SameAs(collider));
+            Assert.That(hit.distance, Is.EqualTo(cubeDistance - cubeSize * 0.5f).Within(collisionTolerance));
+            Assert.That(
+                light.CollisionLength,
+                Is.EqualTo(hit.distance).Within(collisionTolerance),
+                $"The native ray mask {laser.EnvironmentLayerMask.value} must hit the cube on layer {shape.layer}.");
+            Assert.That(light.SpriteLight.CollisionLength, Is.EqualTo(hit.distance).Within(collisionTolerance));
+            Assert.That(
+                shape.GetComponent<IntersectionCollider>().CollisionLayer,
+                Is.EqualTo(LayerMask.NameToLayer("Beatmap Object")));
+
+            foreach (var camera in context.CameraManager.CameraControllers)
+                Assert.That(camera.Camera.cullingMask & (1 << shape.layer), Is.Not.Zero);
+        }
+
+        private static GameObject SpawnGeometryOnBeam(
+            GeometryGridContainer collection,
+            Ray beam,
+            float distance,
+            float size,
+            bool collision)
+        {
+            var data = new BaseEnvironmentEnhancement
+            {
+                Geometry = new JSONObject
+                {
+                    ["type"] = "Cube",
+                    ["material"] = "standard",
+                    ["collision"] = collision
+                },
+                Position = beam.GetPoint(distance),
+                Rotation = Quaternion.FromToRotation(Vector3.up, beam.direction).eulerAngles,
+                Scale = Vector3.one * size
+            };
+            collection.SpawnObject(data, removeConflicting: false, refreshesPool: false);
+            var container = (GeometryContainer)collection.LoadedContainers[data];
+            return container.MpbController.Renderers.Single().gameObject;
+        }
 
         [UnityTest]
         public IEnumerator FirstActivationBounceLaserEnablesSpriteRendererOnInitialPlaythrough()

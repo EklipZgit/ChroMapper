@@ -5,6 +5,8 @@ using Beatmap.V2;
 using Beatmap.V3;
 using NUnit.Framework;
 using SimpleJSON;
+using UnityEditor;
+using UnityEngine;
 
 namespace TestsEditMode
 {
@@ -312,6 +314,16 @@ namespace TestsEditMode
         public void Setup()
         {
             Settings.Instance.MapVersion = 3;
+        }
+
+        [Test]
+        public void SuperluminalPlayerAndFlightFixtureImportsAsTextAsset()
+        {
+            const string fixturePath = "Assets/Tests/Fixtures/SuperluminalPlayerAndFlightFixture.json";
+            Assert.That(AssetDatabase.AssetPathToGUID(fixturePath), Is.Not.Empty,
+                "Unity must assign the Superluminal fixture a GUID on import.");
+            var fixture = AssetDatabase.LoadAssetAtPath<TextAsset>(fixturePath);
+            Assert.That(fixture != null, Is.True, "Unity must import the Superluminal fixture as a TextAsset.");
         }
 
         [Test]

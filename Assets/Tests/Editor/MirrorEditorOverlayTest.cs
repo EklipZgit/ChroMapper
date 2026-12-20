@@ -24,7 +24,8 @@ namespace Tests.Editor
                 camera.enabled = false;
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 camera.backgroundColor = Color.black;
-                camera.cullingMask = LayerMask.GetMask("Beatmap Object", "Mapping", "Editor Piece");
+                var environmentMask = LayerMask.GetMask("Environment");
+                camera.cullingMask = LayerMask.GetMask("Beatmap Object", "Mapping", "Editor Piece") | environmentMask;
                 camera.farClipPlane = 30f;
                 camera.transform.position = offset + new Vector3(0f, 0f, -8f);
                 var layers = new[] { "Mapping", "Beatmap Object", "Editor Piece" };
@@ -53,6 +54,7 @@ namespace Tests.Editor
                     candidate => candidate.GetComponent<Camera>().targetTexture == reflected);
                 Assert.That(mirrorMarker, Is.Not.Null);
                 var mirrorCamera = mirrorMarker.GetComponent<Camera>();
+                Assert.That(mirrorCamera.cullingMask & environmentMask, Is.EqualTo(environmentMask));
                 Assert.That(mirrorCamera.cullingMask & LayerMask.GetMask("UI", "BGUI"), Is.Zero);
 
                 var direct = new RenderTexture(256, 256, 24);
